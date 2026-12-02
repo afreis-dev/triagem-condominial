@@ -115,7 +115,9 @@ docker compose -f docker-compose.yml -f docker-compose.evolution.yml logs -f evo
 
 Acesse `http://localhost:8081/manager`, informe a chave de API e crie uma instância usando **um número exclusivo do projeto**. Conecte o WhatsApp desse número pelo QR Code exibido no gerenciador. Após reiniciar o Docker ou o computador, use novamente o comando `up -d evolution-api` e confira a conexão no gerenciador; se a sessão tiver sido desconectada, gere outro QR Code. Os dados da Evolution ficam em volumes próprios e sobrevivem a `docker compose down` sem `-v`.
 
-Para a futura integração com o FastAPI rodando no computador, a Evolution pode alcançá-lo em `http://host.docker.internal:8000` (inicie o Uvicorn com `--host 0.0.0.0`). Quando a rota de webhook da SQU-118 existir, configure nessa instância a URL correspondente e o evento `MESSAGES_UPSERT`. A Evolution não publica Redis nem seu PostgreSQL no host. Para parar somente os serviços novos, execute `docker compose -f docker-compose.yml -f docker-compose.evolution.yml stop evolution-api evolution-redis evolution-postgres`.
+Para a integração com o FastAPI rodando no computador, a Evolution pode alcançá-lo em `http://host.docker.internal:8000` (inicie o Uvicorn com `--host 0.0.0.0`). A Evolution não publica Redis nem seu PostgreSQL no host. Para parar somente os serviços novos, execute `docker compose -f docker-compose.yml -f docker-compose.evolution.yml stop evolution-api evolution-redis evolution-postgres`.
+
+O webhook da SQU-118 exige `WHATSAPP_WEBHOOK_SECRET` no `.env`. Na configuração do webhook **da instância** na Evolution, use a URL `http://host.docker.internal:8000/integracoes/whatsapp/webhook`, ative apenas `MESSAGES_UPSERT` e envie o mesmo segredo no cabeçalho `X-Webhook-Secret`. Webhooks sem esse cabeçalho são rejeitados. Até a persistência da SQU-119 ser integrada, mensagens válidas recebem HTTP 503 para que não sejam confirmadas sem gravação.
 
 ## Da tarefa ao pull request
 

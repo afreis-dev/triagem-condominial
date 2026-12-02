@@ -1,0 +1,97 @@
+import pytest
+from fastapi.testclient import TestClient
+
+import main
+import rotas.whatsapp as modulo
+
+
+@pytest.fixture
+def cliente(monkeypatch):
+    monkeypatch.setenv("WHATSAPP_WEBHOOK_SECRET", "segredo-de-teste")
+    return TestClient(main.app)
+
+
+@pytest.fixture
+def evento():
+    return {
+        "event": "messages.upsert",
+        "instance": "Teste",
+        "data": {
+            "key": {"id": "ABC123", "remoteJid": "5511999999999@s.whatsapp.net", "fromMe": False},
+            "message": {"conversation": "Tem um vazamento no bloco A"},
+        },
+    }
+
+
+def enviar(cliente, evento, segredo="segredo-de-teste"):
+    return cliente.post(
+        "/integracoes/whatsapp/webhook",
+        json=evento,
+        headers={"X-Webhook-Secret": segredo} if segredo is not None else {},
+    )
+
+
+@pytest.mark.parametrize("segredo", [None, "incorreto"])
+def test_rejeita_webhook_sem_segredo_valido(cliente, evento, monkeypatch, segredo):
+    monkeypatch.setattr(modulo, "registrar_mensagem", lambda dados: pytest.fail("não deve registrar"))
+    assert enviar(cliente, evento, segredo).status_code == 401
+
+
+def test_falha_fechada_sem_configuracao(cliente, evento, monkeypatch):
+    monkeypatch.delenv("WHATSAPP_WEBHOOK_SECRET")
+    assert enviar(cliente, evento).status_code == 503
+
+
+def test_normaliza_texto_e_encaminha_ao_servico(cliente, evento, monkeypatch):
+    recebidas = []
+
+    def registrar(dados):
+        recebidas.append(dados)
+        return {"ok": True, "mensagemId": dados["mensagemId"], "nova": True}
+
+    monkeypatch.setattr(modulo, "registrar_mensagem", registrar)
+    resposta = enviar(cliente, evento)
+
+    assert resposta.status_code == 200
+    assert resposta.json() == {"ok": True, "mensagemId": "ABC123", "nova": True}
+    assert recebidas == [{
+        "mensagemId": "ABC123",
+        "instancia": "Teste",
+        "whatsappId": "5511999999999",
+        "tipo": "texto",
+        "texto": "Tem um vazamento no bloco A",
+    }]
+
+
+def test_aceita_texto_estendido(cliente, evento, monkeypatch):
+    evento["data"]["message"] = {"extendedTextMessage": {"text": "Mensagem estendida"}}
+    monkeypatch.setattr(modulo, "registrar_mensagem", lambda dados: {"ok": True, "texto": dados["texto"]})
+    assert enviar(cliente, evento).json() == {"ok": True, "texto": "Mensagem estendida"}
+
+
+@pytest.mark.parametrize("mudanca", [
+    lambda e: e.update(event="connection.update"),
+    lambda e: e["data"]["key"].update(fromMe=True),
+    lambda e: e["data"].update(message={"imageMessage": {}}),
+])
+def test_ignora_eventos_fora_do_escopo(cliente, evento, monkeypatch, mudanca):
+    mudanca(evento)
+    monkeypatch.setattr(modulo, "registrar_mensagem", lambda dados: pytest.fail("não deve registrar"))
+    assert enviar(cliente, evento).json() == {"ok": True, "ignorado": True}
+
+
+def test_rejeita_mensagem_sem_identificador(cliente, evento, monkeypatch):
+    del evento["data"]["key"]["id"]
+    monkeypatch.setattr(modulo, "registrar_mensagem", lambda dados: pytest.fail("não deve registrar"))
+    assert enviar(cliente, evento).status_code == 422
+
+
+def test_nao_confirma_sem_persistencia(cliente, evento):
+    resposta = enviar(cliente, evento)
+    assert resposta.status_code == 503
+    assert resposta.json() == {"ok": False, "erros": {"persistencia": "Recebimento indisponível"}}
+
+
+def test_nao_confirma_falha_do_servico(cliente, evento, monkeypatch):
+    monkeypatch.setattr(modulo, "registrar_mensagem", lambda dados: {"ok": False})
+    assert enviar(cliente, evento).status_code == 503
