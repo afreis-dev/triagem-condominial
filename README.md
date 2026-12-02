@@ -103,6 +103,20 @@ task db-test
 
 Consulte o [Guia do banco de dados](./docs/banco-de-dados/README.md) para obter as instruções completas, a lista de comandos e a documentação da modelagem.
 
+### Evolution API local (H20)
+
+No `.env` da raiz, defina `EVOLUTION_DB_PASSWORD` (alfanumérica) e `EVOLUTION_API_KEY` com valores próprios. O arquivo `.env` é ignorado pelo Git. A porta padrão da Evolution é `8081` para não conflitar com o frontend em `8080`.
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.evolution.yml up -d evolution-api
+docker compose -f docker-compose.yml -f docker-compose.evolution.yml ps
+docker compose -f docker-compose.yml -f docker-compose.evolution.yml logs -f evolution-api
+```
+
+Acesse `http://localhost:8081/manager`, informe a chave de API e crie uma instância usando **um número exclusivo do projeto**. Conecte o WhatsApp desse número pelo QR Code exibido no gerenciador. Após reiniciar o Docker ou o computador, use novamente o comando `up -d evolution-api` e confira a conexão no gerenciador; se a sessão tiver sido desconectada, gere outro QR Code. Os dados da Evolution ficam em volumes próprios e sobrevivem a `docker compose down` sem `-v`.
+
+Para a futura integração com o FastAPI rodando no computador, a Evolution pode alcançá-lo em `http://host.docker.internal:8000` (inicie o Uvicorn com `--host 0.0.0.0`). Quando a rota de webhook da SQU-118 existir, configure nessa instância a URL correspondente e o evento `MESSAGES_UPSERT`. A Evolution não publica Redis nem seu PostgreSQL no host. Para parar somente os serviços novos, execute `docker compose -f docker-compose.yml -f docker-compose.evolution.yml stop evolution-api evolution-redis evolution-postgres`.
+
 ## Da tarefa ao pull request
 
 1. Atribua a tarefa a você no Linear e mova para "In Progress".
