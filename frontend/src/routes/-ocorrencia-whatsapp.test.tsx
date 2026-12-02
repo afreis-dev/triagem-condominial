@@ -30,6 +30,7 @@ vi.mock("@/lib/fila-api", () => ({
 afterEach(() => {
   cleanup();
   vi.mocked(useOcorrenciaApi).mockReset();
+  vi.unstubAllGlobals();
 });
 
 function abrirOcorrencia(celular: string | null, dados: Partial<Ocorrencia> = {}) {
@@ -67,6 +68,15 @@ it("liga o botão da H12 à mensagem pronta da SQU-99", () => {
     "Descrição: Lâmpada queimada\nProtocolo: AUR-0042",
   );
   expect(botao.getAttribute("target")).toBe("_blank");
+});
+
+it("no celular deixa Concluir e Avisar pelo WhatsApp na barra do rodapé", () => {
+  vi.stubGlobal("innerWidth", 390);
+  abrirOcorrencia("(19) 99888-1122");
+  const barra = within(screen.getByRole("group", { name: "Ações" }));
+  expect(barra.getByRole("button", { name: "Concluir" })).toBeTruthy();
+  expect(barra.getByRole("link", { name: "Avisar pelo WhatsApp" })).toBeTruthy();
+  expect(within(screen.getByRole("banner")).queryByRole("button", { name: "Concluir" })).toBeNull();
 });
 
 it("mostra a origem da IA e três frases com os dados da classificação sugerida", () => {

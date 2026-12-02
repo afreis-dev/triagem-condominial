@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ClipboardPaste } from "lucide-react";
+import { NoPolegar } from "@/components/BarraPolegar";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -66,12 +67,14 @@ export function ColarMensagemDialog({
       setErro("");
       setOpen(aberto);
     }}>
-      <DialogTrigger asChild>
-        <Button className="h-10 shrink-0">
-          <ClipboardPaste />
-          Colar mensagem
-        </Button>
-      </DialogTrigger>
+      <NoPolegar>
+        <DialogTrigger asChild>
+          <Button className="h-10 shrink-0">
+            <ClipboardPaste />
+            Colar mensagem
+          </Button>
+        </DialogTrigger>
+      </NoPolegar>
       <DialogContent className="max-h-[calc(100dvh-2rem)] max-w-[calc(100%-2rem)] overflow-y-auto rounded-xl sm:max-w-lg">
         <form onSubmit={enviar} className="grid gap-4">
           <DialogHeader className="text-left">
@@ -84,7 +87,7 @@ export function ColarMensagemDialog({
             <Label htmlFor="condo-msg">Condomínio <span aria-hidden="true" className="text-destructive">*</span></Label>
             <select
               id="condo-msg"
-              className="h-10 rounded-md border bg-background px-3 text-sm"
+              className="h-10 min-w-0 rounded-md border bg-background px-3 text-sm max-md:h-11 max-md:text-base"
               value={condominio}
               onChange={(e) => { setCondominio(e.target.value); setErro(""); }}
               disabled={salvando || condominios.isFetching}
@@ -106,7 +109,7 @@ export function ColarMensagemDialog({
               aria-required="true"
               rows={7}
               placeholder={"[09:41] Maria (apto 204): Bom dia! Está saindo água do teto da garagem..."}
-              className="resize-none font-mono text-[13px]"
+              className="resize-none font-mono"
             />
           </div>
           <div className="grid gap-2">
@@ -126,7 +129,7 @@ export function ColarMensagemDialog({
             />
           </div>
           {erro && <p role="alert" className="text-sm text-destructive">{erro}</p>}
-          <DialogFooter className="flex-row gap-2 sm:justify-end">
+          <DialogFooter className="sticky -bottom-6 -mb-6 flex-row gap-2 bg-background pb-6 max-md:pt-2 sm:justify-end">
             <Button type="button" variant="outline" className="flex-1 sm:flex-none" disabled={salvando} onClick={() => setOpen(false)}>
               Cancelar
             </Button>

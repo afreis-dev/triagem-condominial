@@ -32,7 +32,7 @@ export function CartaoOcorrencia({
       to="/ocorrencia/$id"
       params={{ id: demonstracao ? `demo-${ocorrencia.id}` : String(ocorrencia.id) }}
       className={cn(
-        "relative block min-h-[44px] overflow-hidden rounded-xl border bg-card py-3 pl-4 pr-3.5 shadow-card transition-all",
+        "relative block min-h-[44px] overflow-hidden rounded-xl border bg-card py-3 pl-4 pr-3.5 shadow-card transition-all wrap-anywhere",
         "before:absolute before:inset-y-0 before:left-0",
         "hover:-translate-y-px hover:shadow-card-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         !ocorrencia.semClassificacao && barra[ocorrencia.prioridade],
@@ -44,7 +44,7 @@ export function CartaoOcorrencia({
         {!ocorrencia.semClassificacao && <PriorityBadge prioridade={ocorrencia.prioridade} />}
         <span className="flex min-w-0 flex-1 items-center gap-1 text-xs font-medium text-muted-foreground">
           <Building2 className="size-3.5 shrink-0" aria-hidden />
-          <span className="truncate">
+          <span className="sm:truncate">
             {ocorrencia.condominioNome ?? nomeCondominio(ocorrencia.condominioId)}
           </span>
         </span>
@@ -54,20 +54,22 @@ export function CartaoOcorrencia({
         </span>
       </div>
       {/* 2: title */}
-      <h3 className="mt-1.5 truncate text-[15px] font-semibold leading-snug text-card-foreground">
+      <h3 className="mt-1.5 text-[15px] font-semibold leading-snug text-card-foreground max-sm:line-clamp-2 sm:truncate">
         {ocorrencia.titulo}
       </h3>
       {/* 3: origin */}
-      <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
-        <Icone className="size-3.5 shrink-0" aria-hidden />
-        <span className="shrink-0">
-          Origem: <span className="font-medium text-foreground">
-            {ocorrencia.origem === "WhatsApp" && !demonstracao ? "WhatsApp, registrada pelo síndico" : ocorrencia.origem}
+      <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground max-sm:flex-wrap max-sm:gap-y-0.5">
+        <span className="flex items-center gap-1.5 sm:shrink-0">
+          <Icone className="size-3.5 shrink-0" aria-hidden />
+          <span>
+            Origem: <span className="font-medium text-foreground">
+              {ocorrencia.origem === "WhatsApp" && !demonstracao ? "WhatsApp, registrada pelo síndico" : ocorrencia.origem}
+            </span>
           </span>
         </span>
         {ocorrencia.marcaAcao && (
           <span
-            className="min-w-0 truncate border-l pl-1.5 font-semibold text-primary"
+            className="min-w-0 font-semibold text-primary sm:truncate sm:border-l sm:pl-1.5"
             title={ocorrencia.marcaAcao}
           >
             {ocorrencia.marcaAcao}
@@ -75,12 +77,12 @@ export function CartaoOcorrencia({
         )}
       </p>
       {/* 4: short reason */}
-      <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[13px] text-muted-foreground">
-        <span className="min-w-0 flex-1 truncate">
+      <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[13px] text-muted-foreground max-sm:flex-wrap max-sm:gap-y-0.5">
+        <span className="min-w-0 sm:flex-1 sm:truncate">
           <span className="font-medium text-foreground/80">Motivo:</span> {ocorrencia.motivo}
         </span>
         {ocorrencia.fonte === "regras" && (
-          <span className="shrink-0 border-l pl-1.5 text-xs font-medium">
+          <span className="shrink-0 text-xs font-medium sm:border-l sm:pl-1.5">
             Classificado por regras
           </span>
         )}

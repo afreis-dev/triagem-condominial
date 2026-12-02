@@ -1,13 +1,16 @@
 import { useEffect, useState } from "react";
+import { flushSync } from "react-dom";
 import { ptBR } from "date-fns/locale";
 import { CalendarDays, CalendarIcon, ListChecks, UserRound, Users } from "lucide-react";
 import { toast } from "sonner";
+import { NoPolegar } from "@/components/BarraPolegar";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { useIsMobile } from "@/hooks/use-mobile";
 import {
   aplicarDecisao,
   dataLocalISO,
@@ -22,7 +25,7 @@ import {
 } from "@/lib/ocorrencias";
 import { atualizarOcorrencia } from "@/lib/ocorrencias-store";
 import { buscarResponsaveis, registrarAcao, type ContatoResponsavel } from "@/lib/h11-api";
-import { cn } from "@/lib/utils";
+import { cn, mostrarSecao } from "@/lib/utils";
 import { ErroCampo, Secao, campoErro } from "./Secao";
 
 const OPCOES: { id: TipoDecisao; label: string; icone: typeof Users }[] = [
@@ -38,11 +41,12 @@ function paraData(iso: string): Date {
   return new Date(a!, m! - 1, d!);
 }
 
-type PropsDecisao =
+type PropsDecisao = { aoEscolher?: () => void } & (
   | { ocorrencia: Ocorrencia; idReal?: never; aoRegistrar?: never }
-  | { ocorrencia?: never; idReal: string; aoRegistrar: (tipo: TipoDecisao, contato?: ContatoResponsavel | null) => void };
+  | { ocorrencia?: never; idReal: string; aoRegistrar: (tipo: TipoDecisao, contato?: ContatoResponsavel | null) => void }
+);
 
-export function DecisaoSecao({ ocorrencia, idReal, aoRegistrar }: PropsDecisao) {
+export function DecisaoSecao({ ocorrencia, idReal, aoRegistrar, aoEscolher }: PropsDecisao) {
   const [tipo, setTipo] = useState<TipoDecisao | undefined>(undefined);
   const [responsavel, setResponsavel] = useState<string>();
   const [data, setData] = useState<string | undefined>(undefined);
@@ -53,6 +57,7 @@ export function DecisaoSecao({ ocorrencia, idReal, aoRegistrar }: PropsDecisao) 
   const [erroResponsaveis, setErroResponsaveis] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [erroEnvio, setErroEnvio] = useState<string>();
+  const celular = useIsMobile();
   const responsaveis = idReal ? responsaveisReais : RESPONSAVEIS;
 
   useEffect(() => {
@@ -82,10 +87,22 @@ export function DecisaoSecao({ ocorrencia, idReal, aoRegistrar }: PropsDecisao) 
   // Past dates are flagged as soon as they are picked; other errors after a submit attempt.
   const erros: ErrosDecisao = tentou ? todos : data && todos.data ? { data: todos.data } : {};
 
+  function escolher(novo: TipoDecisao) {
+    if (idReal && novo !== tipo) {
+      setResponsavel(undefined);
+      setResponsaveisReais(undefined);
+      setErroResponsaveis(false);
+    }
+    setTipo(novo);
+    setErroEnvio(undefined);
+    aoEscolher?.();
+  }
+
   async function confirmar() {
     setTentou(true);
     setErroEnvio(undefined);
-    if (enviando || Object.keys(todos).length > 0 || !tipo) return;
+    if (enviando) return;
+    if (Object.keys(todos).length > 0 || !tipo) return mostrarSecao("decisao");
     if (idReal) {
       setEnviando(true);
       try {
@@ -93,7 +110,8 @@ export function DecisaoSecao({ ocorrencia, idReal, aoRegistrar }: PropsDecisao) 
         toast.success("Decisão registrada");
         aoRegistrar(tipo, contato);
       } catch (erro) {
-        setErroEnvio(erro instanceof Error ? erro.message : "Não foi possível registrar a decisão.");
+        flushSync(() => setErroEnvio(erro instanceof Error ? erro.message : "Não foi possível registrar a decisão."));
+        mostrarSecao("decisao");
       } finally {
         setEnviando(false);
       }
@@ -112,7 +130,12 @@ export function DecisaoSecao({ ocorrencia, idReal, aoRegistrar }: PropsDecisao) 
   }
 
   return (
-    <Secao titulo="O que você vai fazer" icone={<ListChecks className="size-4" />}>
+    <Secao
+      id="decisao"
+      titulo="O que você vai fazer"
+      icone={<ListChecks className="size-4" />}
+      className="scroll-mb-24 scroll-mt-20"
+    >
       {ocorrencia?.decisao && (
         <p className="mb-3 rounded-lg bg-secondary px-3 py-2 text-sm text-secondary-foreground">
           Decisão atual: <span className="font-semibold">{descreverDecisao(ocorrencia.decisao)}</span>
@@ -130,15 +153,7 @@ export function DecisaoSecao({ ocorrencia, idReal, aoRegistrar }: PropsDecisao) 
               role="radio"
               aria-checked={ativo}
               disabled={enviando}
-              onClick={() => {
-                if (idReal && op.id !== tipo) {
-                  setResponsavel(undefined);
-                  setResponsaveisReais(undefined);
-                  setErroResponsaveis(false);
-                }
-                setTipo(op.id);
-                setErroEnvio(undefined);
-              }}
+              onClick={() => escolher(op.id)}
               className={cn(
                 "flex min-h-16 flex-col items-center justify-center gap-1 rounded-lg border px-1 py-2 text-center text-[13px] font-semibold leading-tight transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 ativo
@@ -219,7 +234,7 @@ export function DecisaoSecao({ ocorrencia, idReal, aoRegistrar }: PropsDecisao) 
                   modifiers={{ passado: { before: new Date() } }}
                   modifiersClassNames={{ passado: "opacity-40 line-through" }}
                   initialFocus
-                  className="pointer-events-auto p-3"
+                  className="pointer-events-auto p-3 max-md:min-[360px]:[--cell-size:2.5rem]"
                 />
               </PopoverContent>
             </Popover>
@@ -241,9 +256,26 @@ export function DecisaoSecao({ ocorrencia, idReal, aoRegistrar }: PropsDecisao) 
         </div>
 
         {erroEnvio && <ErroCampo>{erroEnvio}</ErroCampo>}
-        <Button size="lg" className="h-12 w-full text-base" onClick={confirmar} disabled={enviando || (tipo === "delegar" && !responsaveis?.length)}>
-          Confirmar decisão
-        </Button>
+        <NoPolegar>
+          {celular && !tipo ? (
+            <Button
+              key="delegar"
+              variant="outline"
+              className="only:bg-primary only:text-primary-foreground"
+              onClick={() => {
+                flushSync(() => escolher("delegar"));
+                mostrarSecao("decisao");
+              }}
+            >
+              <Users aria-hidden />
+              Delegar
+            </Button>
+          ) : (
+            <Button key="confirmar" size="lg" className="h-12 w-full text-base" onClick={confirmar} disabled={enviando || (tipo === "delegar" && !responsaveis?.length)}>
+              Confirmar decisão
+            </Button>
+          )}
+        </NoPolegar>
       </div>
     </Secao>
   );
