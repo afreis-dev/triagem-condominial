@@ -80,10 +80,10 @@ def _validar(dados):
     return erros, valores
 
 
-def _classificar(descricao):
+def _classificar(descricao, condominio_id, conexao):
     """Classifica a descrição. Se a classificação falhar ou vier inválida, devolve None."""
     try:
-        resultado = classificar(descricao)
+        resultado = classificar(descricao, condominio_id, conexao)
         if resultado["prioridade"] not in PRIORIDADES:
             return None
         return {
@@ -158,7 +158,7 @@ def _salvar(conexao, erros, valores, confirmar):
         conexao.commit()
 
     descricao, origem = valores["descricao"], valores["origem"]
-    classificacao = _classificar(descricao) or _sem_classificacao(descricao)
+    classificacao = _classificar(descricao, valores["condominio_id"], conexao) or _sem_classificacao(descricao)
     try:
         _guardar_e_registrar(conexao, ocorrencia_id, origem, classificacao)
     except Exception:
