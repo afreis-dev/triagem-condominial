@@ -34,7 +34,12 @@ def normalizar_mensagem(payload):
     mensagem_id = chave.get("id")
     instancia = payload.get("instance")
     remetente = chave.get("remoteJid")
+    if isinstance(remetente, str) and remetente and not remetente.endswith("@s.whatsapp.net"):
+        return None
     if not all(isinstance(valor, str) and valor.strip() for valor in (mensagem_id, instancia, remetente)):
+        raise HTTPException(status_code=422, detail="Mensagem inválida")
+    whatsapp_id = remetente.removesuffix("@s.whatsapp.net")
+    if not whatsapp_id:
         raise HTTPException(status_code=422, detail="Mensagem inválida")
     if len(texto) > 2000:
         raise HTTPException(status_code=422, detail="Mensagem muito longa")
@@ -42,7 +47,7 @@ def normalizar_mensagem(payload):
     return {
         "mensagemId": mensagem_id,
         "instancia": instancia,
-        "whatsappId": remetente.split("@", 1)[0],
+        "whatsappId": whatsapp_id,
         "tipo": "texto",
         "texto": texto,
     }

@@ -80,6 +80,13 @@ def test_ignora_eventos_fora_do_escopo(cliente, evento, monkeypatch, mudanca):
     assert enviar(cliente, evento).json() == {"ok": True, "ignorado": True}
 
 
+@pytest.mark.parametrize("remetente", ["120363000000000000@g.us", "status@broadcast"])
+def test_ignora_grupos_e_status(cliente, evento, monkeypatch, remetente):
+    evento["data"]["key"]["remoteJid"] = remetente
+    monkeypatch.setattr(modulo, "registrar_mensagem", lambda dados: pytest.fail("não deve registrar"))
+    assert enviar(cliente, evento).json() == {"ok": True, "ignorado": True}
+
+
 def test_rejeita_mensagem_sem_identificador(cliente, evento, monkeypatch):
     del evento["data"]["key"]["id"]
     monkeypatch.setattr(modulo, "registrar_mensagem", lambda dados: pytest.fail("não deve registrar"))
