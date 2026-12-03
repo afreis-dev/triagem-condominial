@@ -93,12 +93,6 @@ def test_rejeita_mensagem_sem_identificador(cliente, evento, monkeypatch):
     assert enviar(cliente, evento).status_code == 422
 
 
-def test_nao_confirma_sem_persistencia(cliente, evento):
-    resposta = enviar(cliente, evento)
-    assert resposta.status_code == 503
-    assert resposta.json() == {"ok": False, "erros": {"persistencia": "Recebimento indisponível"}}
-
-
 def test_nao_confirma_falha_do_servico(cliente, evento, monkeypatch):
     monkeypatch.setattr(modulo, "registrar_mensagem", lambda dados: {"ok": False})
     assert enviar(cliente, evento).status_code == 503
