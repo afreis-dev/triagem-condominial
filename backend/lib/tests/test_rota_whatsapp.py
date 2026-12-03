@@ -93,6 +93,19 @@ def test_rejeita_mensagem_sem_identificador(cliente, evento, monkeypatch):
     assert enviar(cliente, evento).status_code == 422
 
 
+@pytest.mark.parametrize("mudanca", [
+    lambda e: e.update(data=None),
+    lambda e: e["data"].update(key=None),
+    lambda e: e.update(instance=""),
+    lambda e: e["data"]["key"].update(remoteJid=""),
+    lambda e: e["data"]["message"].update(conversation="a" * 2001),
+])
+def test_rejeita_payload_invalido_sem_registrar(cliente, evento, monkeypatch, mudanca):
+    mudanca(evento)
+    monkeypatch.setattr(modulo, "registrar_mensagem", lambda dados: pytest.fail("não deve registrar"))
+    assert enviar(cliente, evento).status_code == 422
+
+
 def test_nao_confirma_falha_do_servico(cliente, evento, monkeypatch):
     monkeypatch.setattr(modulo, "registrar_mensagem", lambda dados: {"ok": False})
     assert enviar(cliente, evento).status_code == 503
