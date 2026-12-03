@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { flushSync } from "react-dom";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -12,6 +13,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { AuthGuard } from "@/components/AuthGuard";
+import { BarraPolegar, NoPolegar } from "@/components/BarraPolegar";
 import { MenuSindico } from "@/components/MenuSindico";
 import { DecisaoSecao } from "@/components/ocorrencia/DecisaoSecao";
 import { Historico } from "@/components/ocorrencia/Historico";
@@ -19,6 +21,7 @@ import { PrioridadeSecao } from "@/components/ocorrencia/PrioridadeSecao";
 import { Secao } from "@/components/ocorrencia/Secao";
 import { PriorityBadge } from "@/components/fila/PriorityBadge";
 import { Button } from "@/components/ui/button";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { chaveFila, useConclusaoApi, useOcorrenciaApi } from "@/lib/fila-api";
 import type { ContatoResponsavel } from "@/lib/h11-api";
 import {
@@ -35,6 +38,7 @@ import {
 } from "@/lib/ocorrencias";
 import { atualizarOcorrencia, useOcorrencias } from "@/lib/ocorrencias-store";
 import { useHistoricoApi } from "@/lib/historico-api";
+import { mostrarSecao } from "@/lib/utils";
 
 export const Route = createFileRoute("/ocorrencia/$id")({
   head: ({ params }) => ({
@@ -55,7 +59,9 @@ function OcorrenciaProtegida() {
   const { id } = Route.useParams();
   return (
     <AuthGuard>
-      <OcorrenciaPage key={id} />
+      <BarraPolegar>
+        <OcorrenciaPage key={id} />
+      </BarraPolegar>
     </AuthGuard>
   );
 }
@@ -68,6 +74,8 @@ function OcorrenciaPage() {
   const ocorrenciasDemo = useOcorrencias();
   const conclusao = useConclusaoApi();
   const queryClient = useQueryClient();
+  const celular = useIsMobile();
+  const [decidindo, setDecidindo] = useState(false);
   const [delegacao, setDelegacao] = useState<{ contato?: ContatoResponsavel | null | undefined }>();
   const o = demonstracao ? ocorrenciasDemo.find((x) => `demo-${x.id}` === id) : detalhe.data;
   const historico = useHistoricoApi(Number(id), !demonstracao && Boolean(o));
@@ -121,16 +129,16 @@ function OcorrenciaPage() {
   }
 
   return (
-    <div className="min-h-screen pb-12">
+    <div className="min-h-screen pb-12 max-md:pb-24">
       <header className="sticky top-0 z-20 border-b bg-surface/95 shadow-bar backdrop-blur supports-[backdrop-filter]:bg-surface/80">
         <div className="mx-auto flex max-w-3xl items-center gap-2 px-2 py-2.5 sm:px-6">
-          <Button asChild variant="ghost" size="icon" className="size-10 shrink-0">
+          <Button asChild variant="ghost" size="icon" className="size-10 shrink-0 max-md:size-11">
             <Link to="/fila" aria-label="Voltar para a fila">
               <ArrowLeft className="size-5" />
             </Link>
           </Button>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold leading-tight">
+            <p className="text-sm font-semibold leading-tight sm:truncate">
               {o.condominioNome ?? nomeCondominio(o.condominioId)}
             </p>
             <div className="mt-1 flex items-center gap-2">
@@ -139,20 +147,23 @@ function OcorrenciaPage() {
             </div>
           </div>
           {podeConcluir(o) && (
-            <Button
-              className="h-10 shrink-0"
-              disabled={conclusao.isPending}
-              onClick={() => void concluir(o)}
-            >
-              <CheckCheck />
-              {conclusao.isPending ? "Concluindo…" : "Concluir"}
-            </Button>
+            <NoPolegar ativo={!delegacao}>
+              <Button
+                variant={celular && linkAvisoWhatsapp ? "outline" : "default"}
+                className="h-10 shrink-0"
+                disabled={conclusao.isPending}
+                onClick={() => void concluir(o)}
+              >
+                <CheckCheck />
+                {conclusao.isPending ? "Concluindo…" : "Concluir"}
+              </Button>
+            </NoPolegar>
           )}
           <MenuSindico />
         </div>
       </header>
 
-      <main className="mx-auto grid max-w-3xl gap-3 px-4 pt-4 sm:gap-4 sm:px-6 sm:pt-6">
+      <main className="mx-auto grid max-w-3xl grid-cols-1 gap-3 px-4 pt-4 wrap-anywhere sm:gap-4 sm:px-6 sm:pt-6">
         {demonstracao && <p role="status">Ocorrência de demonstração</p>}
         <div>
           <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
@@ -230,12 +241,24 @@ function OcorrenciaPage() {
           )}
         </Secao>
 
-        <PrioridadeSecao key={id} ocorrencia={o} demonstracao={demonstracao} />
+        <PrioridadeSecao
+          key={id}
+          ocorrencia={o}
+          demonstracao={demonstracao}
+          naBarra={o.status === "nova" && !decidindo && !delegacao}
+          aoConfirmar={() => {
+            flushSync(() => setDecidindo(true));
+            if (celular) mostrarSecao("decisao");
+          }}
+        />
 
-        {demonstracao && o.status !== "concluida" && <DecisaoSecao ocorrencia={o} />}
+        {demonstracao && o.status !== "concluida" && (
+          <DecisaoSecao ocorrencia={o} aoEscolher={() => setDecidindo(true)} />
+        )}
         {!demonstracao && o.status === "nova" && !delegacao && (
           <DecisaoSecao
             idReal={String(o.id)}
+            aoEscolher={() => setDecidindo(true)}
             aoRegistrar={(tipo, contato) => {
               void queryClient.invalidateQueries({ queryKey: chaveFila() });
               void queryClient.invalidateQueries({ queryKey: ["historico", o.id] });
@@ -260,14 +283,16 @@ function OcorrenciaPage() {
                 </div>
               )}
               {linkAvisoWhatsapp ? (
-                <Button asChild>
-                  <a href={linkAvisoWhatsapp} target="_blank" rel="noopener noreferrer">
-                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor">
-                      <path d="M12.04 2a9.91 9.91 0 0 0-8.59 14.85L2 22l5.27-1.38A9.96 9.96 0 1 0 12.04 2Zm0 18.24a8.26 8.26 0 0 1-4.21-1.15l-.3-.18-3.13.82.84-3.05-.2-.31a8.28 8.28 0 1 1 7 3.87Zm4.54-6.18c-.25-.12-1.47-.72-1.7-.81-.23-.08-.4-.12-.56.13-.17.24-.65.81-.8.98-.14.16-.29.18-.54.06-.25-.13-1.05-.39-2-1.24-.74-.66-1.24-1.47-1.38-1.72-.15-.25-.02-.38.11-.51.11-.11.25-.29.37-.44.13-.14.17-.25.25-.42.08-.16.04-.31-.02-.44-.06-.12-.56-1.35-.77-1.84-.2-.49-.41-.42-.56-.43h-.48c-.16 0-.43.06-.66.31-.23.25-.87.85-.87 2.08 0 1.22.89 2.41 1.02 2.57.12.17 1.75 2.68 4.24 3.75.59.26 1.05.41 1.41.52.6.19 1.14.17 1.57.1.48-.07 1.47-.6 1.68-1.18.21-.58.21-1.08.15-1.19-.06-.1-.23-.16-.48-.29Z" />
-                    </svg>
-                    Avisar pelo WhatsApp
-                  </a>
-                </Button>
+                <NoPolegar>
+                  <Button asChild>
+                    <a href={linkAvisoWhatsapp} target="_blank" rel="noopener noreferrer">
+                      <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M12.04 2a9.91 9.91 0 0 0-8.59 14.85L2 22l5.27-1.38A9.96 9.96 0 1 0 12.04 2Zm0 18.24a8.26 8.26 0 0 1-4.21-1.15l-.3-.18-3.13.82.84-3.05-.2-.31a8.28 8.28 0 1 1 7 3.87Zm4.54-6.18c-.25-.12-1.47-.72-1.7-.81-.23-.08-.4-.12-.56.13-.17.24-.65.81-.8.98-.14.16-.29.18-.54.06-.25-.13-1.05-.39-2-1.24-.74-.66-1.24-1.47-1.38-1.72-.15-.25-.02-.38.11-.51.11-.11.25-.29.37-.44.13-.14.17-.25.25-.42.08-.16.04-.31-.02-.44-.06-.12-.56-1.35-.77-1.84-.2-.49-.41-.42-.56-.43h-.48c-.16 0-.43.06-.66.31-.23.25-.87.85-.87 2.08 0 1.22.89 2.41 1.02 2.57.12.17 1.75 2.68 4.24 3.75.59.26 1.05.41 1.41.52.6.19 1.14.17 1.57.1.48-.07 1.47-.6 1.68-1.18.21-.58.21-1.08.15-1.19-.06-.1-.23-.16-.48-.29Z" />
+                      </svg>
+                      Avisar pelo WhatsApp
+                    </a>
+                  </Button>
+                </NoPolegar>
               ) : (
                 <p role="status" className="text-sm text-muted-foreground">
                   {contato?.temCelular === false
