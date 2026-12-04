@@ -3,15 +3,21 @@ def sugerir_palavra_risco(conn, condominio_id, palavra, sindico_id):
     if not palavra_limpa:
         return {"ok": False, "erros": {"palavra": "Informe a palavra"}}
     with conn.cursor() as cur:
+        # Se já existe (pendente ou aprovada), devolve o id existente
         cur.execute(
-            "INSERT INTO palavras_risco_sugeridas (condominio_id, palavra, status, sugerida_por) VALUES (%s, %s, %s, %s) ON CONFLICT (condominio_id, palavra) DO NOTHING RETURNING id",
+            "SELECT id, status FROM palavras_risco_sugeridas WHERE condominio_id = %s AND palavra = %s",
+            (condominio_id, palavra_limpa),
+        )
+        existente = cur.fetchone()
+        if existente:
+            return {"ok": True, "nova": False, "id": existente[0], "palavra": palavra_limpa, "status": existente[1]}
+        cur.execute(
+            "INSERT INTO palavras_risco_sugeridas (condominio_id, palavra, status, sugerida_por) VALUES (%s, %s, %s, %s) RETURNING id",
             (condominio_id, palavra_limpa, "pendente", sindico_id),
         )
         linha = cur.fetchone()
-        if linha is None:
-            return {"ok": True, "nova": False, "palavra": palavra_limpa, "status": "pendente"}
     conn.commit()
-    return {"ok": True, "nova": True, "palavra": palavra_limpa, "status": "pendente"}
+    return {"ok": True, "nova": True, "id": linha[0], "palavra": palavra_limpa, "status": "pendente"}
 
 def aprovar_palavra_sugerida(conn, sugestao_id, condominio_id):
     with conn.cursor() as cur:

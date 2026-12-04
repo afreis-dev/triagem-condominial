@@ -226,7 +226,7 @@ class SugerirPalavraBody(BaseModel):
     palavra: str = Field(max_length=100)
 
 @app.post("/condominios/{condominio_id}/palavras-risco-sugeridas", status_code=201)
-def rota_sugerir_palavra(condominio_id: int, body: SugerirPalavraBody, sindico=Depends(sindico_autenticado)):
+def rota_sugerir_palavra(condominio_id: int, body: SugerirPalavraBody, sindico=Depends(sindico_com_csrf)):
     with closing(conectar()) as conn, conn:
         with conn.cursor() as cursor:
             cursor.execute(
@@ -241,7 +241,7 @@ def rota_sugerir_palavra(condominio_id: int, body: SugerirPalavraBody, sindico=D
     return resultado
 
 @app.get("/condominios/{condominio_id}/palavras-risco-sugeridas")
-def rota_listar_sugeridas(condominio_id: int, sindico=Depends(sindico_autenticado)):
+def rota_listar_sugeridas(condominio_id: int, sindico=Depends(sindico_com_csrf)):
     with closing(conectar()) as conn:
         with conn.cursor() as cursor:
             cursor.execute(
