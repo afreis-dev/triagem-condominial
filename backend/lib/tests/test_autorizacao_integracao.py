@@ -32,13 +32,6 @@ def test_isolamento_real_entre_duas_carteiras(conexao, monkeypatch):
 
     # Cria os dados isolados no schema de teste.
     with conexao.cursor() as cursor:
-        cursor.execute("""
-            CREATE TABLE responsaveis (
-                condominio_id INTEGER REFERENCES condominios(id),
-                papel TEXT NOT NULL
-            )
-        """)
-
         sindicos = []
         ocorrencias = {}
 
@@ -69,8 +62,8 @@ def test_isolamento_real_entre_duas_carteiras(conexao, monkeypatch):
 
             cursor.execute(
                 """
-                INSERT INTO responsaveis (condominio_id, papel)
-                VALUES (%s, 'sindico')
+                INSERT INTO responsaveis (condominio_id, papel, nome)
+                VALUES (%s, 'zelador', 'Zelador de teste')
                 """,
                 (condominio_id,),
             )

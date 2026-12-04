@@ -15,6 +15,7 @@ from lib.listar_fila import marca_acao
 from lib.registrar_decisao import buscar_decisoes, registrar_decisao
 from lib.salvar_ocorrencia import salvar_ocorrencia
 from lib.concluir_ocorrencia import concluir_ocorrencia
+from lib.notificacoes import avisar_responsavel
 from lib.auth import criar_token, verificar_senha
 from lib.auth_deps import COOKIE_SESSAO, sindico_autenticado, sindico_com_csrf, verificar_acesso_ocorrencia
 from rotas.fila import rota_listar_fila
@@ -384,6 +385,8 @@ def confirmar_acao(
             if not resultado["ok"]:
                 raise HTTPException(status_code=422, detail=resultado["erros"])
             cursor.execute("UPDATE ocorrencias SET status = 'em_andamento' WHERE id = %s", (id,))
+            if decisao.acao == "delegar":
+                avisar_responsavel(conn, "ocorrencia_delegada", id, decisao.responsavel)
 
             contato = (
                 _contato_responsavel(cursor, condominio_id, decisao.responsavel)

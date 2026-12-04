@@ -119,6 +119,16 @@ Para a integração com o FastAPI rodando no computador, a Evolution pode alcan�
 
 O webhook da SQU-118 exige `WHATSAPP_WEBHOOK_SECRET` no `.env`. Na configuração do webhook **da instância** na Evolution, use a URL `http://host.docker.internal:8000/integracoes/whatsapp/webhook`, ative apenas `MESSAGES_UPSERT` e envie o mesmo segredo no cabeçalho `X-Webhook-Secret`. Webhooks sem esse cabeçalho são rejeitados. Após aplicar a migration da SQU-119, mensagens válidas são gravadas como pendentes; reentregas da mesma mensagem não criam outro registro.
 
+### Aviso automático ao responsável (H23)
+
+Com a Evolution conectada e as migrations aplicadas, deixe rodando em outro terminal, na raiz do projeto:
+
+```bash
+python backend/enviar_notificacoes.py
+```
+
+O processo usa as mesmas variáveis `EVOLUTION_*` do envio e manda pelo WhatsApp os avisos das ocorrências que o síndico delegou ou aprovou em lote. Sem ele rodando, os avisos ficam pendentes e nada sai. Antes de ligar, confira os celulares da tabela `responsaveis`: os números dos dados de exemplo podem ser de pessoas reais.
+
 ## Da tarefa ao pull request
 
 1. Atribua a tarefa a você no Linear e mova para "In Progress".
