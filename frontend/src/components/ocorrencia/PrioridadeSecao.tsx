@@ -7,6 +7,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { SugerirPalavraRiscoDialog } from "./SugerirPalavraRiscoDialog";
 import {
   PRIORIDADES,
   alertaDeRisco,
@@ -44,6 +45,7 @@ export function PrioridadeSecao({ ocorrencia, demonstracao, naBarra = false, aoC
   const [motivo, setMotivo] = useState("");
   const [tentou, setTentou] = useState(false);
   const api = usePrioridadeApi(String(ocorrencia.id));
+  const [mostrarSugerir, setMostrarSugerir] = useState(false);
   const requerMotivo = exigeMotivoPrioridade(ocorrencia, escolhida);
   const alerta = alertaDeRisco(ocorrencia, escolhida);
   const erro = tentou && requerMotivo ? validarMudancaPrioridade(motivo) : undefined;
@@ -79,76 +81,86 @@ export function PrioridadeSecao({ ocorrencia, demonstracao, naBarra = false, aoC
     setMotivo("");
     setTentou(false);
     aoConfirmar?.();
+    if (!demonstracao && escolhida === "urgente" && ocorrencia.prioridadeSugerida !== "urgente") {
+      setMostrarSugerir(true);
+    }
   }
 
   return (
-    <Secao titulo="Prioridade (sugerida pelo sistema)" icone={<Gauge className="size-4" />}>
-      <div role="radiogroup" aria-label="Prioridade" className="grid grid-cols-4 gap-2">
-        {PRIORIDADES.map((p) => (
-          <button
-            key={p.id}
-            type="button"
-            role="radio"
-            aria-checked={escolhida === p.id}
-            data-ativo={escolhida === p.id}
-            disabled={bloqueado}
-            onClick={() => {
-              setEscolhida(p.id);
-              setTentou(false);
-            }}
-            className={opcao({ prioridade: p.id }) + " bg-surface text-muted-foreground hover:text-foreground"}
-          >
-            {p.label}
-            {ocorrencia.prioridadeSugerida === p.id && (
-              <span className="text-[9px] font-medium uppercase tracking-wider opacity-80">Sugerida</span>
-            )}
-          </button>
-        ))}
-      </div>
-
-      {requerMotivo && !concluida && (
-        <div className="mt-4 grid gap-3">
-          {alerta && (
-            <Alert variant="destructive" className="border-urgente/40 bg-urgente-soft text-urgente">
-              <AlertTriangle className="size-4" />
-              <AlertDescription className="font-medium text-urgente">{alerta}</AlertDescription>
-            </Alert>
-          )}
-          <div>
-            <Label htmlFor="motivo-mudanca" className={erro ? "text-destructive" : undefined}>
-              Motivo da mudança <span className="text-destructive">*</span>
-            </Label>
-            <Textarea
-              id="motivo-mudanca"
-              rows={3}
-              maxLength={500}
-              value={motivo}
+    <>
+      <Secao titulo="Prioridade (sugerida pelo sistema)" icone={<Gauge className="size-4" />}>
+        <div role="radiogroup" aria-label="Prioridade" className="grid grid-cols-4 gap-2">
+          {PRIORIDADES.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              role="radio"
+              aria-checked={escolhida === p.id}
+              data-ativo={escolhida === p.id}
               disabled={bloqueado}
-              aria-required
-              onChange={(e) => setMotivo(e.target.value)}
-              placeholder="Explique por que a prioridade mudou"
-              aria-invalid={Boolean(erro)}
-              aria-describedby={erro ? "motivo-mudanca-erro" : undefined}
-              className={`mt-1.5 resize-none bg-card ${campoErro}`}
-            />
-            {erro && <ErroCampo id="motivo-mudanca-erro">{erro}</ErroCampo>}
+              onClick={() => {
+                setEscolhida(p.id);
+                setTentou(false);
+              }}
+              className={opcao({ prioridade: p.id }) + " bg-surface text-muted-foreground hover:text-foreground"}
+            >
+              {p.label}
+              {ocorrencia.prioridadeSugerida === p.id && (
+                <span className="text- font-medium uppercase tracking-wider opacity-80">Sugerida</span>
+              )}
+            </button>
+          ))}
+        </div>
+        {requerMotivo && !concluida && (
+          <div className="mt-4 grid gap-3">
+            {alerta && (
+              <Alert variant="destructive" className="border-urgente/40 bg-urgente-soft text-urgente">
+                <AlertTriangle className="size-4" />
+                <AlertDescription className="font-medium text-urgente">{alerta}</AlertDescription>
+              </Alert>
+            )}
+            <div>
+              <Label htmlFor="motivo-mudanca" className={erro ? "text-destructive" : undefined}>
+                Motivo da mudança <span className="text-destructive">*</span>
+              </Label>
+              <Textarea
+                id="motivo-mudanca"
+                rows={3}
+                maxLength={500}
+                value={motivo}
+                disabled={bloqueado}
+                aria-required
+                onChange={(e) => setMotivo(e.target.value)}
+                placeholder="Explique por que a prioridade mudou"
+                aria-invalid={Boolean(erro)}
+                aria-describedby={erro ? "motivo-mudanca-erro" : undefined}
+                className={`mt-1.5 resize-none bg-card ${campoErro}`}
+              />
+              {erro && <ErroCampo id="motivo-mudanca-erro">{erro}</ErroCampo>}
+            </div>
           </div>
-        </div>
-      )}
-      {!concluida && (
-        <div className="mt-4 flex gap-2 empty:hidden">
-          {requerMotivo && escolhida !== ocorrencia.prioridadeSugerida && (
-            <Button disabled={bloqueado} variant="outline" className="flex-1 sm:flex-none" onClick={cancelar}>
-              Cancelar
-            </Button>
-          )}
-          <NoPolegar ativo={naBarra}>
-            <Button disabled={bloqueado} className="flex-1 sm:flex-none" onClick={() => void salvar()}>
-              {api.isPending ? "Confirmando…" : escolhida === "urgente" ? "Confirmar urgente" : "Confirmar prioridade"}
-            </Button>
-          </NoPolegar>
-        </div>
-      )}
-    </Secao>
+        )}
+        {!concluida && (
+          <div className="mt-4 flex gap-2 empty:hidden">
+            {requerMotivo && escolhida !== ocorrencia.prioridadeSugerida && (
+              <Button disabled={bloqueado} variant="outline" className="flex-1 sm:flex-none" onClick={cancelar}>
+                Cancelar
+              </Button>
+            )}
+            <NoPolegar ativo={naBarra}>
+              <Button disabled={bloqueado} className="flex-1 sm:flex-none" onClick={() => void salvar()}>
+                {api.isPending ? "Confirmando…" : escolhida === "urgente" ? "Confirmar urgente" : "Confirmar prioridade"}
+              </Button>
+            </NoPolegar>
+          </div>
+        )}
+      </Secao>
+      <SugerirPalavraRiscoDialog
+        open={mostrarSugerir}
+        aoFechar={() => setMostrarSugerir(false)}
+        condominioId={ocorrencia.condominioId}
+        condominioNome={ocorrencia.condominioNome}
+      />
+    </>
   );
 }
