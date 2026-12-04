@@ -21,7 +21,7 @@ def enviar_mensagem_whatsapp(dados):
         erros["destinatario"] = "Número inválido"
     else:
         numero = re.sub(r"\D", "", destinatario)
-        if not 10 <= len(numero) <= 15:
+        if not numero.startswith("55") or len(numero) not in (12, 13):
             erros["destinatario"] = "Número inválido"
     if not isinstance(texto, str) or not texto.strip():
         erros["texto"] = "Texto inválido"
