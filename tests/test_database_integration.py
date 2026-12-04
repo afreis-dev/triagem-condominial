@@ -5,6 +5,8 @@ import importlib
 import os
 import re
 import uuid
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 
 import psycopg2
 import pytest
@@ -13,11 +15,17 @@ from sqlalchemy.engine import make_url
 from backend.lib.salvar_ocorrencia import salvar_ocorrencia
 from backend.lib.registrar_decisao import registrar_decisao
 from backend.lib.concluir_ocorrencia import concluir_ocorrencia
+from backend.lib.whatsapp import receber_mensagem_whatsapp
 
 
 modulo_salvar = importlib.import_module(
     "backend.lib.salvar_ocorrencia"
 )
+
+
+@pytest.fixture(autouse=True)
+def ia_desligada(monkeypatch):
+    monkeypatch.delenv("IA_ATIVA", raising=False)
 
 
 @pytest.fixture
@@ -147,6 +155,84 @@ def test_registro_whatsapp(conexao, condominio):
         assert cur.fetchone() == (
             "whatsapp_sindico", None, None
         )
+
+
+def test_mensagem_whatsapp_persistida_uma_vez(conexao):
+    dados = {
+        "mensagemId": "ABC123",
+        "instancia": "triagem-sindico",
+        "whatsappId": "5511999999999",
+        "tipo": "texto",
+        "texto": "Tem um vazamento no bloco A",
+    }
+
+    assert receber_mensagem_whatsapp(dados, conexao=conexao) == {
+        "ok": True, "mensagemId": "ABC123", "nova": True,
+    }
+    assert receber_mensagem_whatsapp(dados, conexao=conexao) == {
+        "ok": True, "mensagemId": "ABC123", "nova": False,
+    }
+
+    with conexao.cursor() as cur:
+        cur.execute(
+            "SELECT instancia, mensagem_id, whatsapp_id, tipo, texto, status "
+            "FROM mensagens_whatsapp"
+        )
+        assert cur.fetchall() == [
+            ("triagem-sindico", "ABC123", "5511999999999", "texto",
+             "Tem um vazamento no bloco A", "pendente"),
+        ]
+
+
+def test_mensagem_whatsapp_mesmo_id_em_outra_instancia(conexao):
+    dados = {
+        "mensagemId": "ABC123", "instancia": "instancia-a",
+        "whatsappId": "5511999999999", "tipo": "texto", "texto": "Teste",
+    }
+    assert receber_mensagem_whatsapp(dados, conexao=conexao)["nova"] is True
+    assert receber_mensagem_whatsapp({**dados, "instancia": "instancia-b"}, conexao=conexao)["nova"] is True
+
+
+def test_mensagem_whatsapp_concorrente_e_registrada_uma_vez(conexao):
+    mensagem_id = f"teste-{uuid.uuid4().hex}"
+    dados = {
+        "mensagemId": mensagem_id, "instancia": "instancia-concorrente",
+        "whatsappId": "5511999999999", "tipo": "texto", "texto": "Teste",
+    }
+    inicio = Barrier(2)
+
+    def receber():
+        inicio.wait(timeout=5)
+        return receber_mensagem_whatsapp(dados)
+
+    try:
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            tarefas = [executor.submit(receber) for _ in range(2)]
+            resultados = [tarefa.result() for tarefa in tarefas]
+
+        assert sorted(resultado["nova"] for resultado in resultados) == [False, True]
+        with conexao.cursor() as cur:
+            cur.execute(
+                "SELECT count(*) FROM mensagens_whatsapp WHERE instancia = %s AND mensagem_id = %s",
+                (dados["instancia"], mensagem_id),
+            )
+            assert cur.fetchone()[0] == 1
+    finally:
+        with psycopg2.connect(os.environ["TEST_DATABASE_URL"]) as limpeza:
+            with limpeza.cursor() as cur:
+                cur.execute(
+                    "DELETE FROM mensagens_whatsapp WHERE instancia = %s AND mensagem_id = %s",
+                    (dados["instancia"], mensagem_id),
+                )
+
+
+def test_mensagem_whatsapp_invalida_nao_e_gravada(conexao):
+    resultado = receber_mensagem_whatsapp({"mensagemId": ""}, conexao=conexao)
+    assert resultado["ok"] is False
+    assert resultado["erros"]["mensagemId"] == "Identificador inválido"
+    with conexao.cursor() as cur:
+        cur.execute("SELECT count(*) FROM mensagens_whatsapp")
+        assert cur.fetchone()[0] == 0
 
 
 def test_falha_classificacao_preserva_ocorrencia(

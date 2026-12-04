@@ -99,7 +99,7 @@ def main():
 
         executar(
             sys.executable, "-m", "pytest",
-            "-v", "tests/",
+            "-v", *(sys.argv[1:] or ["tests/"]),
             ambiente=ambiente,
         )
 

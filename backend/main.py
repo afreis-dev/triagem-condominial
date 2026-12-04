@@ -1,3 +1,9 @@
+from lib.palavras_sugeridas import (
+    sugerir_palavra_risco,
+    aprovar_palavra_sugerida,
+    listar_sugeridas,
+)
+
 from dotenv import load_dotenv
 load_dotenv()
 
@@ -18,8 +24,10 @@ from lib.concluir_ocorrencia import concluir_ocorrencia
 from lib.auth import criar_token, verificar_senha
 from lib.auth_deps import COOKIE_SESSAO, sindico_autenticado, sindico_com_csrf, verificar_acesso_ocorrencia
 from rotas.fila import rota_listar_fila
+from rotas.whatsapp import router as whatsapp_router
 
 app = FastAPI(title="Triagem Condominial")
+app.include_router(whatsapp_router)
 ORIGENS_FRONTEND = [
     origem.strip() for origem in os.getenv(
         "FRONTEND_ORIGINS",
@@ -212,6 +220,60 @@ def rota_aprovar_lote(payload: dict, sindico=Depends(sindico_com_csrf)):
         return aprovar_lote(conn, payload.get("ids", []), sindico["id"])
     finally:
         conn.close()
+
+# H19 - Palavras de risco sugeridas
+class SugerirPalavraBody(BaseModel):
+    palavra: str = Field(max_length=100)
+
+@app.post("/condominios/{condominio_id}/palavras-risco-sugeridas", status_code=201)
+def rota_sugerir_palavra(condominio_id: int, body: SugerirPalavraBody, sindico=Depends(sindico_com_csrf)):
+    with closing(conectar()) as conn, conn:
+        with conn.cursor() as cursor:
+            cursor.execute(
+                "SELECT 1 FROM condominios WHERE id = %s AND sindico_id = %s",
+                (condominio_id, sindico["id"]),
+            )
+            if cursor.fetchone() is None:
+                raise HTTPException(status_code=403, detail="Condomínio fora da sua carteira")
+        resultado = sugerir_palavra_risco(conn, condominio_id, body.palavra, sindico["id"])
+    if not resultado["ok"]:
+        raise HTTPException(status_code=422, detail=resultado["erros"])
+    return resultado
+
+@app.get("/condominios/{condominio_id}/palavras-risco-sugeridas")
+def rota_listar_sugeridas(condominio_id: int, sindico=Depends(sindico_com_csrf)):
+    with closing(conectar()) as conn:
+        with conn.cursor() as cursor:
+            cursor.execute(
+                "SELECT 1 FROM condominios WHERE id = %s AND sindico_id = %s",
+                (condominio_id, sindico["id"]),
+            )
+            if cursor.fetchone() is None:
+                raise HTTPException(status_code=403, detail="Condomínio fora da sua carteira")
+        return {"ok": True, "sugeridas": listar_sugeridas(conn, condominio_id)}
+
+@app.post("/palavras-risco-sugeridas/{id}/aprovar")
+def rota_aprovar_sugerida(id: int, sindico=Depends(sindico_autenticado)):
+    with closing(conectar()) as conn, conn:
+        with conn.cursor() as cursor:
+            cursor.execute(
+                "SELECT condominio_id FROM palavras_risco_sugeridas WHERE id = %s",
+                (id,),
+            )
+            linha = cursor.fetchone()
+            if linha is None:
+                raise HTTPException(status_code=404, detail="Sugestão não encontrada")
+            condominio_id = linha[0]
+            cursor.execute(
+                "SELECT 1 FROM condominios WHERE id = %s AND sindico_id = %s",
+                (condominio_id, sindico["id"]),
+            )
+            if cursor.fetchone() is None:
+                raise HTTPException(status_code=403, detail="Condomínio fora da sua carteira")
+            resultado = aprovar_palavra_sugerida(conn, id, condominio_id)
+    if not resultado["ok"]:
+        raise HTTPException(status_code=422, detail=resultado["erros"])
+    return resultado
 
 @app.post("/ocorrencias/desfazer-lote")
 def rota_desfazer_lote(payload: dict, sindico=Depends(sindico_com_csrf)):

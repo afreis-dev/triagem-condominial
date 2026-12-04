@@ -153,3 +153,17 @@
     display: none;
   }
 }
+
+/* Botão que acabou de entrar na barra ignora toques por meio segundo, para o toque duplo não decidir sozinho. */
+@utility contra-toque-duplo {
+  & > * {
+    animation: contra-toque-duplo 500ms;
+  }
+}
+
+@keyframes contra-toque-duplo {
+  from,
+  to {
+    pointer-events: none;
+  }
+}

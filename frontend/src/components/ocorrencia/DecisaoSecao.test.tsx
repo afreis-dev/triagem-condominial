@@ -1,5 +1,6 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
+import { BarraPolegar } from "@/components/BarraPolegar";
 import { buscarResponsaveis, registrarAcao } from "@/lib/h11-api";
 import { DecisaoSecao } from "./DecisaoSecao";
 
@@ -11,6 +12,7 @@ vi.mock("@/lib/h11-api", () => ({
 afterEach(() => {
   cleanup();
   vi.resetAllMocks();
+  vi.unstubAllGlobals();
 });
 
 it("delegates to the suggested person and passes the saved contact", async () => {
@@ -41,4 +43,30 @@ it("requires a date before scheduling", () => {
   expect(screen.getByText("Escolha a data do agendamento")).toBeTruthy();
   expect(registrarAcao).not.toHaveBeenCalled();
   expect(aoRegistrar).not.toHaveBeenCalled();
+});
+
+it("no celular a barra começa com Delegar e só depois mostra Confirmar decisão", async () => {
+  vi.stubGlobal("innerWidth", 390);
+  vi.mocked(buscarResponsaveis).mockResolvedValue({
+    responsaveis: ["zelador", "portaria"],
+    responsavelSugerido: "zelador",
+  });
+  const aoEscolher = vi.fn();
+  render(
+    <BarraPolegar>
+      <DecisaoSecao idReal="42" aoRegistrar={vi.fn()} aoEscolher={aoEscolher} />
+    </BarraPolegar>,
+  );
+  const barra = within(screen.getByRole("group", { name: "Ações" }));
+  expect(screen.queryByRole("button", { name: "Confirmar decisão" })).toBeNull();
+
+  fireEvent.click(barra.getByRole("button", { name: "Delegar" }));
+  expect(aoEscolher).toHaveBeenCalledOnce();
+  expect(barra.queryByRole("button", { name: "Delegar" })).toBeNull();
+  const confirmar = barra.getByRole("button", { name: "Confirmar decisão" });
+  await waitFor(() => expect(confirmar).toBeEnabled());
+  fireEvent.click(confirmar);
+
+  await waitFor(() =>
+    expect(registrarAcao).toHaveBeenCalledWith("42", "delegar", "", "zelador", undefined));
 });

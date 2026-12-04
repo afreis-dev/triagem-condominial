@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ListChecks } from "lucide-react";
 import { toast } from "sonner";
+import { NoPolegar } from "@/components/BarraPolegar";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -80,11 +81,13 @@ export function AprovacaoLote() {
   return (
     <>
       <Dialog open={aberto} onOpenChange={alternarDialog}>
-        <DialogTrigger asChild>
-          <Button variant="outline"><ListChecks aria-hidden="true" /> Aprovação em lote</Button>
-        </DialogTrigger>
-        <DialogContent className="max-w-xl">
-          <DialogHeader>
+        <NoPolegar>
+          <DialogTrigger asChild>
+            <Button variant="outline"><ListChecks aria-hidden="true" /> Aprovação em lote</Button>
+          </DialogTrigger>
+        </NoPolegar>
+        <DialogContent className="flex max-h-[90dvh] max-w-xl flex-col max-md:bottom-0 max-md:top-auto max-md:translate-y-0 max-md:rounded-t-xl max-md:p-4">
+          <DialogHeader className="max-md:pr-8 max-md:text-left">
             <DialogTitle>Aprovação em lote</DialogTitle>
             <DialogDescription>Revise as sugestões e desmarque as ocorrências que deseja manter abertas.</DialogDescription>
           </DialogHeader>
@@ -109,13 +112,13 @@ export function AprovacaoLote() {
             </div>
           )}
           {ocorrencias.length > 0 && (
-            <ul className="max-h-[50vh] divide-y overflow-y-auto">
+            <ul className="min-h-0 divide-y overflow-y-auto wrap-anywhere md:max-h-[50vh]">
               {ocorrencias.map((o) => (
                 <li key={o.id}>
                   <label className="flex items-start gap-3 px-1 py-2">
                     <input
                       type="checkbox"
-                      className="mt-1 size-4 shrink-0 accent-primary"
+                      className="mt-1 size-4 shrink-0 accent-primary max-md:mt-0.5 max-md:size-5"
                       aria-label={o.descricao}
                       checked={!desmarcados.includes(o.id)}
                       disabled={aprovacao.isPending}
@@ -127,7 +130,7 @@ export function AprovacaoLote() {
                     <span className="min-w-0 space-y-1">
                       <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                         <PriorityBadge prioridade={o.prioridade} />
-                        <span className="break-words font-medium">{o.descricao}</span>
+                        <span className="font-medium">{o.descricao}</span>
                       </span>
                       <span className="block text-sm">{o.condominio} · {responsavelDoLote(o)}</span>
                       <span className="block text-sm text-muted-foreground">
@@ -140,7 +143,7 @@ export function AprovacaoLote() {
             </ul>
           )}
           {aprovacao.isError && <p role="alert">{aprovacao.error.message}</p>}
-          <DialogFooter>
+          <DialogFooter className="max-md:flex-row max-md:gap-2 max-md:space-x-0 max-md:*:h-12 max-md:*:flex-1">
             <Button variant="outline" disabled={aprovacao.isPending} onClick={() => alternarDialog(false)}>
               Cancelar
             </Button>
@@ -153,7 +156,7 @@ export function AprovacaoLote() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      <div className="fixed bottom-4 right-4 z-30 flex max-w-[calc(100%-2rem)] flex-col gap-2">
+      <div className="fixed bottom-4 right-4 z-30 flex max-w-[calc(100%-2rem)] flex-col gap-2 max-md:bottom-22">
         {lotes.map((lote) => (
           <AvisoLote
             key={lote.ids.join(",")}

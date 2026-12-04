@@ -402,3 +402,67 @@ HTTP 200:
 
 A autorização por síndico deverá ser aplicada a este
 endpoint quando a autenticação da H16 for integrada.
+
+## receberMensagemWhatsapp(dados)
+
+Python: `backend/lib/whatsapp.py` → `receber_mensagem_whatsapp(dados)`. História H20 (SQU-118 e SQU-119).
+
+Recebe uma mensagem normalizada pelo módulo de integração, verifica se é nova e a registra no PostgreSQL como pendente de processamento.
+
+### Entrada
+
+```json
+{ "mensagemId": "ABC123", "instancia": "triagem-sindico", "whatsappId": "5511999999999", "tipo": "texto", "texto": "Tem um vazamento no bloco A" }
+```
+
+| Campo | Tipo | Regra |
+|---|---|---|
+| mensagemId | texto | Identificador da mensagem no provedor |
+| instancia | texto | Identifica a conexão do WhatsApp |
+| whatsappId | texto | Identificador do remetente, extraído dos metadados do provedor, nunca do corpo da mensagem |
+| tipo | texto | Inicialmente, somente `texto` |
+| texto | texto | Conteúdo da mensagem, até 2.000 caracteres |
+
+### Regras
+
+- A combinação `instancia + mensagemId` é única no banco. A reentrega do webhook não grava outra mensagem nem dispara novo processamento.
+- O módulo de integração ignora eventos não suportados e mensagens enviadas pelo próprio bot antes de chamar esta função.
+- `POST /integracoes/whatsapp/webhook` autentica o evento da Evolution sem usar o JWT do síndico, normaliza os campos, chama esta função e responde sem esperar o chatbot.
+- A chave da integração fica no `.env`, fora do repositório.
+
+### Saída
+
+Mensagem nova: `{ "ok": true, "mensagemId": "ABC123", "nova": true }`.
+
+Mensagem já registrada: `{ "ok": true, "mensagemId": "ABC123", "nova": false }`.
+
+Erro de validação: `{ "ok": false, "erros": { "mensagemId": "Identificador inválido" } }`.
+
+`ok: true` significa que a mensagem foi registrada ou reconhecida como duplicata; não significa que o chatbot respondeu.
+
+## enviarMensagemWhatsapp(dados)
+
+Python: `backend/lib/whatsapp.py` → `enviar_mensagem_whatsapp(dados)`. História H20 (SQU-120).
+
+Centraliza o envio de texto para a Evolution API. O restante do backend chama esta função, sem depender diretamente do provedor.
+
+### Entrada
+
+```json
+{ "destinatario": "5511999999999", "texto": "Seu chamado foi registrado. Protocolo: TS-000142." }
+```
+
+| Campo | Tipo | Regra |
+|---|---|---|
+| destinatario | texto | Número brasileiro com DDI `55`, DDD e 8 ou 9 dígitos; aceita pontuação e envia ao provedor apenas dígitos |
+| texto | texto | Mensagem de texto a enviar |
+
+A URL, a instância, a chave de API e o timeout vêm do ambiente, não dos dados de entrada.
+
+### Saída
+
+Provedor aceitou o envio: `{ "ok": true, "mensagemId": "XYZ789", "status": "aceita_pelo_provedor" }`.
+
+Falha tratada: `{ "ok": false, "erros": { "envio": "Não foi possível enviar a mensagem" } }`.
+
+`ok: true` não comprova entrega nem leitura. Timeout, erro HTTP e resposta inesperada são registrados para diagnóstico, sem expor a chave de API ou detalhes internos na resposta.

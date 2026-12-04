@@ -27,7 +27,7 @@ export function FilterBar({
         value={condominio ?? TODOS}
         onValueChange={(v) => onCondominio(v === TODOS ? undefined : v)}
       >
-        <SelectTrigger aria-label="Filtrar por condomínio" className="h-10 min-w-0 flex-[1_1_9rem] bg-card sm:max-w-64">
+        <SelectTrigger aria-label="Filtrar por condomínio" className="h-10 min-w-0 flex-[1_1_9rem] bg-card max-sm:h-11 max-sm:basis-full sm:max-w-64">
           <SelectValue placeholder="Condomínio" />
         </SelectTrigger>
         <SelectContent>
@@ -43,7 +43,7 @@ export function FilterBar({
         value={prioridade ?? TODOS}
         onValueChange={(v) => onPrioridade(v === TODOS ? undefined : (v as Prioridade))}
       >
-        <SelectTrigger aria-label="Filtrar por prioridade" className="h-10 min-w-0 flex-[1_1_9rem] bg-card sm:max-w-44">
+        <SelectTrigger aria-label="Filtrar por prioridade" className="h-10 min-w-0 flex-[1_1_9rem] bg-card max-sm:h-11 sm:max-w-44">
           <SelectValue placeholder="Prioridade" />
         </SelectTrigger>
         <SelectContent>

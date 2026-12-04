@@ -1,4 +1,12 @@
+import pytest
+
 from classificar import classificar
+
+
+@pytest.fixture(autouse=True)
+def ia_desligada(monkeypatch):
+    monkeypatch.delenv("IA_ATIVA", raising=False)
+
 
 def check(texto, prioridade, categoria, responsavel):
     r = classificar(texto)
