@@ -8,11 +8,16 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 export const Route = createFileRoute("/login")({
+  validateSearch: (search): { ocorrenciaId?: string } => {
+    const id = search["ocorrenciaId"];
+    return typeof id === "string" && /^\d+$/.test(id) ? { ocorrenciaId: id } : {};
+  },
   component: LoginPage,
 });
 
 function LoginPage() {
   const navigate = useNavigate();
+  const { ocorrenciaId } = Route.useSearch();
   const queryClient = useQueryClient();
   const [identificador, setIdentificador] = useState("");
   const [senha, setSenha] = useState("");
@@ -36,7 +41,11 @@ function LoginPage() {
       const sindico = await entrar(identificador.trim(), senha);
       queryClient.clear();
       queryClient.setQueryData(CHAVE_SINDICO, sindico);
-      await navigate({ to: "/fila", search: {} });
+      if (ocorrenciaId) {
+        await navigate({ to: "/ocorrencia/$id", params: { id: ocorrenciaId } });
+      } else {
+        await navigate({ to: "/fila", search: {} });
+      }
     } catch (erro) {
       setErro(erro instanceof Error ? erro.message : "Erro ao realizar login.");
     } finally {
