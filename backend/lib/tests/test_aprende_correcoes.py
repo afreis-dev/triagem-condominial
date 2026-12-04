@@ -75,6 +75,13 @@ def test_ajustar_sobe_a_prioridade_quando_ha_correcao(monkeypatch):
     assert "histórico de correções" in devolvido["motivo"]
 
 
+def test_palavras_vazias_nao_criam_falsa_semelhanca():
+    correcoes = [
+        {"descricao": "vazamento no hall", "categoria": "manutencao", "prioridade_final": "urgente", "motivo": "x"},
+    ]
+    assert correcao_parecida("lâmpada queimada no hall", "manutencao", correcoes) is None
+
+
 def test_falha_na_consulta_devolve_a_classificacao_original(monkeypatch):
     def explode(*args, **kwargs):
         raise RuntimeError("banco fora do ar")
@@ -83,6 +90,42 @@ def test_falha_na_consulta_devolve_a_classificacao_original(monkeypatch):
     resultado = {"prioridade": "normal", "categoria": "manutencao", "motivo": "original"}
     devolvido = ajustar_por_aprendizado("goteira no hall", resultado, condominio_id=1)
     assert devolvido == {"prioridade": "normal", "categoria": "manutencao", "motivo": "original"}
+
+
+class _CursorFake:
+    def __init__(self, comandos):
+        self.comandos = comandos
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        return False
+
+    def execute(self, sql, params=None):
+        self.comandos.append(sql.strip())
+
+
+class _ConexaoFake:
+    def __init__(self):
+        self.comandos = []
+
+    def cursor(self):
+        return _CursorFake(self.comandos)
+
+
+def test_falha_com_conexao_compartilhada_desfaz_so_o_savepoint(monkeypatch):
+    def explode(*args, **kwargs):
+        raise RuntimeError("consulta falhou")
+
+    monkeypatch.setattr("lib.aprendizado.buscar_correcoes", explode)
+    conexao = _ConexaoFake()
+    resultado = {"prioridade": "normal", "categoria": "manutencao", "motivo": "original"}
+
+    devolvido = ajustar_por_aprendizado("goteira no hall", resultado, 1, conexao)
+
+    assert devolvido["prioridade"] == "normal"
+    assert conexao.comandos == ["SAVEPOINT aprendizado", "ROLLBACK TO SAVEPOINT aprendizado"]
 
 
 def _inserir_ocorrencia(conexao, condominio_id, descricao, categoria, **pessoais):

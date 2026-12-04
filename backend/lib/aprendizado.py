@@ -1,3 +1,4 @@
+import logging
 import re
 import unicodedata
 
@@ -6,7 +7,18 @@ try:
 except ImportError:
     from conexao import conectar
 
+logger = logging.getLogger(__name__)
+
 LIMIAR_SEMELHANCA = 0.4
+
+STOPWORDS = {
+    "a", "o", "as", "os",
+    "um", "uma", "uns", "umas",
+    "de", "do", "da", "dos", "das",
+    "em", "no", "na", "nos", "nas",
+    "ao", "aos", "e", "ou",
+    "para", "pra", "por", "com", "sem", "que",
+}
 
 BUSCAR_CORRECOES = """
     SELECT o.descricao, o.categoria, r.prioridade_final, r.motivo
@@ -20,12 +32,12 @@ BUSCAR_CORRECOES = """
 
 
 def _palavras(texto):
-    """Conjunto de palavras do texto, em minúsculas, sem acento e sem pontuação."""
+    """Conjunto de palavras significativas do texto, sem acento, pontuação ou palavras vazias."""
     if not isinstance(texto, str):
         return set()
     decomposto = unicodedata.normalize("NFKD", texto.lower())
     sem_acento = "".join(c for c in decomposto if not unicodedata.combining(c))
-    return set(re.sub(r"[^a-z0-9]+", " ", sem_acento).split())
+    return {p for p in re.sub(r"[^a-z0-9]+", " ", sem_acento).split() if p not in STOPWORDS}
 
 
 def semelhanca(texto_a, texto_b):
@@ -59,6 +71,26 @@ def buscar_correcoes(condominio_id, conexao=None):
             conn.close()
 
 
+def _correcoes_do_condominio(condominio_id, conexao):
+    """Lê as correções protegendo a transação: se a consulta falhar, desfaz só esta etapa."""
+    if conexao is None:
+        try:
+            return buscar_correcoes(condominio_id, None)
+        except Exception:
+            logger.warning("falha ao buscar correções do condomínio %s", condominio_id, exc_info=True)
+            return []
+    with conexao.cursor() as cur:
+        cur.execute("SAVEPOINT aprendizado")
+        try:
+            correcoes = buscar_correcoes(condominio_id, conexao)
+        except Exception:
+            cur.execute("ROLLBACK TO SAVEPOINT aprendizado")
+            logger.warning("falha ao buscar correções do condomínio %s", condominio_id, exc_info=True)
+            return []
+        cur.execute("RELEASE SAVEPOINT aprendizado")
+        return correcoes
+
+
 def correcao_parecida(texto, categoria, correcoes, limiar=LIMIAR_SEMELHANCA):
     """Escolhe a correção mais parecida (mesma categoria e texto semelhante), ou None."""
     melhor, melhor_score = None, 0.0
@@ -75,10 +107,7 @@ def ajustar_por_aprendizado(texto, resultado, condominio_id, conexao=None):
     """Ajusta a prioridade sugerida com base nas correções parecidas do condomínio."""
     if condominio_id is None:
         return resultado
-    try:
-        correcoes = buscar_correcoes(condominio_id, conexao)
-    except Exception:
-        return resultado
+    correcoes = _correcoes_do_condominio(condominio_id, conexao)
     parecida = correcao_parecida(texto, resultado.get("categoria"), correcoes)
     if parecida and parecida["prioridade_final"] != resultado.get("prioridade"):
         resultado["prioridade"] = parecida["prioridade_final"]
