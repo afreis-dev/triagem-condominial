@@ -12,7 +12,9 @@ export type RegistroDecisao = {
     | "acao"
     | "conclusao"
     | "aprovacao_lote"
-    | "desfazer_aprovacao_lote";
+    | "desfazer_aprovacao_lote"
+    | "aviso_enviado"
+    | "aviso_falhou";
   quemDecidiu: "sistema" | "sindico";
   origem: string | null;
   prioridadeSugerida: Prioridade | null;
@@ -109,6 +111,14 @@ export function mapearRegistro(registro: RegistroDecisao): EventoHistorico {
 
     case "desfazer_aprovacao_lote":
       acao = "Aprovação em lote desfeita pelo síndico";
+      break;
+
+    case "aviso_enviado":
+      acao = responsavel ? `Aviso enviado para ${responsavel}` : "Aviso enviado";
+      break;
+
+    case "aviso_falhou":
+      acao = responsavel ? `Aviso não enviado para ${responsavel}` : "Aviso não enviado";
       break;
   }
 
