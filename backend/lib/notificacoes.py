@@ -1,17 +1,19 @@
 import logging
+import os
 import re
 
 from psycopg2.extras import RealDictCursor
 
 from .conexao import conectar
+from .alerta_urgencia import montar_alerta_urgencia
 from .dominio import inteiro, texto
 from .registrar_decisao import registrar_decisao
 from .whatsapp import enviar_mensagem_whatsapp
 
 registro = logging.getLogger(__name__)
 
-DECISOES = {"ocorrencia_delegada": "acao", "aprovacao_lote": "aprovacao_lote"}
-ESPERA = {"ocorrencia_delegada": 0, "aprovacao_lote": 30}
+DECISOES = {"ocorrencia_delegada": "acao", "aprovacao_lote": "aprovacao_lote", "nova_urgencia": "entrada"}
+ESPERA = {"ocorrencia_delegada": 0, "aprovacao_lote": 30, "nova_urgencia": 0}
 TENTATIVAS = 3
 HISTORICO = {
     "enviada": ("aviso_enviado", "Enviado pelo WhatsApp para {nome} ({papel})"),
@@ -37,6 +39,15 @@ BUSCAR_RESPONSAVEL = """
     SELECT r.id FROM responsaveis r
       JOIN ocorrencias o ON o.condominio_id = r.condominio_id
      WHERE o.id = %s AND r.papel = %s
+"""
+
+BUSCAR_URGENCIA = """
+    SELECT o.status, o.prioridade, d.id, c.sindico_id
+      FROM ocorrencias o
+      JOIN condominios c ON c.id = o.condominio_id
+      LEFT JOIN registros_decisao d ON d.ocorrencia_id = o.id
+        AND d.tipo = 'entrada' AND d.prioridade_sugerida = 'urgente'
+     WHERE o.id = %(ocorrencia)s
 """
 
 GUARDAR = """
@@ -72,10 +83,35 @@ BUSCAR_AVISO = f"""
      WHERE n.id = %s AND n.status = 'pendente' AND o.status = 'em_andamento'
 """
 
+BUSCAR_ALERTA = """
+    SELECT o.id AS ocorrencia_id, o.descricao, c.nome AS condominio,
+           s.nome, s.celular, n.criada_em < now() - interval '1 day' AS vencido
+      FROM notificacoes n
+      JOIN ocorrencias o ON o.id = n.ocorrencia_id
+      JOIN condominios c ON c.id = o.condominio_id
+      JOIN sindicos s ON s.id = c.sindico_id
+      JOIN registros_decisao d ON d.id = n.registro_id
+        AND d.tipo = 'entrada' AND d.prioridade_sugerida = 'urgente'
+     WHERE n.id = %s AND n.tipo = 'nova_urgencia' AND n.status = 'pendente'
+       AND o.status <> 'concluida' AND o.prioridade = 'urgente'
+"""
+
 
 def _guardar(conexao, valores):
     """Confere a decisão e o destinatário no banco e insere o aviso."""
     with conexao.cursor() as cur:
+        if valores["tipo"] == "nova_urgencia":
+            cur.execute(BUSCAR_URGENCIA, valores)
+            status, prioridade, registro_id, sindico_id = cur.fetchone() or (None,) * 4
+            if status is None:
+                return {"ok": False, "erros": {"ocorrenciaId": "Ocorrência não encontrada"}}
+            if status == "concluida" or prioridade != "urgente" or registro_id is None:
+                return {"ok": False, "erros": {"ocorrenciaId": "Nenhuma urgência para avisar"}}
+            if sindico_id is None:
+                return {"ok": False, "erros": {"destinatarioId": "Síndico não encontrado"}}
+            cur.execute(GUARDAR, {**valores, "registro": registro_id, "espera": 0})
+            notificacao_id, status = cur.fetchone()
+            return {"ok": True, "notificacaoId": notificacao_id, "status": status}
         cur.execute(BUSCAR_DECISAO, valores)
         status, registro_id, tipo, destinatario = cur.fetchone() or (None,) * 4
         if status is None:
@@ -102,7 +138,7 @@ def enfileirar_notificacao(dados, conexao=None):
         erros["tipo"] = "Tipo de notificação inválido"
     if valores["ocorrencia"] is None:
         erros["ocorrenciaId"] = "Ocorrência não encontrada"
-    if valores["destinatario"] is None:
+    if valores["tipo"] != "nova_urgencia" and valores["destinatario"] is None:
         erros["destinatarioId"] = "Destinatário não encontrado"
     if erros:
         return {"ok": False, "erros": erros}
@@ -141,6 +177,22 @@ def avisar_responsavel(conexao, tipo, ocorrencia_id, papel):
             cur.execute("ROLLBACK TO SAVEPOINT avisar_responsavel")
             registro.exception("falha ao enfileirar o aviso da ocorrência %s", ocorrencia_id)
         cur.execute("RELEASE SAVEPOINT avisar_responsavel")
+
+
+def avisar_urgencia(conexao, ocorrencia_id):
+    """Guarda o alerta na mesma transação da classificação sem impedir a ocorrência se falhar."""
+    with conexao.cursor() as cur:
+        cur.execute("SAVEPOINT avisar_urgencia")
+        try:
+            resultado = enfileirar_notificacao(
+                {"tipo": "nova_urgencia", "ocorrenciaId": ocorrencia_id}, conexao=conexao,
+            )
+            if not resultado["ok"]:
+                registro.warning("ocorrência %s sem alerta de urgência: %s", ocorrencia_id, resultado["erros"])
+        except Exception:
+            cur.execute("ROLLBACK TO SAVEPOINT avisar_urgencia")
+            registro.exception("falha ao enfileirar o alerta da ocorrência %s", ocorrencia_id)
+        cur.execute("RELEASE SAVEPOINT avisar_urgencia")
 
 
 def _numero(celular):
@@ -203,6 +255,22 @@ def _entregar(cur, aviso, tentativas):
     return ("falhou" if tentativas == TENTATIVAS else "pendente"), erro
 
 
+def _entregar_urgencia(aviso, tentativas):
+    numero = _numero(aviso["celular"])
+    if numero is None:
+        return "falhou", "Celular do síndico inválido"
+    url_app = os.getenv("APP_URL", "").strip()
+    if not url_app:
+        return "falhou", "URL do app não configurada"
+    if aviso["vencido"] or tentativas > TENTATIVAS:
+        return "falhou", "Prazo de envio esgotado"
+    texto = montar_alerta_urgencia(aviso["condominio"], aviso["descricao"], aviso["ocorrencia_id"], url_app)
+    erro = _enviar(numero, texto)
+    if erro is None:
+        return "enviada", None
+    return ("falhou" if tentativas == TENTATIVAS else "pendente"), erro
+
+
 def enviar_proxima(conexao):
     """Tenta entregar o próximo aviso pendente, com as urgências na frente. Devolve False se não houver nenhum."""
     with conexao, conexao.cursor() as cur:
@@ -212,10 +280,18 @@ def enviar_proxima(conexao):
         return False
     notificacao_id, responsavel_id, tentativas = reserva
     with conexao, conexao.cursor(cursor_factory=RealDictCursor) as cur:
-        cur.execute("SELECT 1 FROM responsaveis WHERE id = %s FOR NO KEY UPDATE", (responsavel_id,))
-        cur.execute(BUSCAR_AVISO, (notificacao_id,))
+        if responsavel_id is None:
+            cur.execute(BUSCAR_ALERTA, (notificacao_id,))
+        else:
+            cur.execute("SELECT 1 FROM responsaveis WHERE id = %s FOR NO KEY UPDATE", (responsavel_id,))
+            cur.execute(BUSCAR_AVISO, (notificacao_id,))
         aviso = cur.fetchone()
-        status, erro = _entregar(cur, aviso, tentativas) if aviso else ("cancelada", None)
+        if aviso is None:
+            status, erro = "cancelada", None
+        elif responsavel_id is None:
+            status, erro = _entregar_urgencia(aviso, tentativas)
+        else:
+            status, erro = _entregar(cur, aviso, tentativas)
         cur.execute(
             "UPDATE notificacoes SET status = %s, ultimo_erro = COALESCE(%s, ultimo_erro) "
             "WHERE id = %s AND status = 'pendente'",
@@ -223,9 +299,13 @@ def enviar_proxima(conexao):
         )
         if status in HISTORICO:
             tipo, nota = HISTORICO[status]
+            if responsavel_id is None:
+                nota = "Alerta de urgência enviado ao síndico" if status == "enviada" else "Não foi possível alertar o síndico pelo WhatsApp"
+            else:
+                nota = nota.format(**aviso)
             resultado = registrar_decisao(
                 {"tipo": tipo, "ocorrenciaId": aviso["ocorrencia_id"], "quemDecidiu": "sistema",
-                 "responsavel": aviso["papel"], "nota": nota.format(**aviso)},
+                 "responsavel": "sindico" if responsavel_id is None else aviso["papel"], "nota": nota},
                 conexao=conexao,
             )
             if not resultado["ok"]:

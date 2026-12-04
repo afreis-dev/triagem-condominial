@@ -470,9 +470,9 @@ Falha tratada: `{ "ok": false, "erros": { "envio": "Não foi possível enviar a 
 
 ## enfileirarNotificacao(dados)
 
-Python: `backend/lib/notificacoes.py` → `enfileirar_notificacao(dados)`. História H23 (SQU-112).
+Python: `backend/lib/notificacoes.py` → `enfileirar_notificacao(dados)`. Histórias H23 (SQU-112) e H24 (SQU-113).
 
-Guarda o aviso de uma decisão do síndico para ser enviado pelo WhatsApp. A função só grava. Quem envia é o processo `backend/enviar_notificacoes.py`.
+Guarda o aviso de uma decisão do síndico ou o alerta de uma nova urgência para ser enviado pelo WhatsApp. A função só grava. Quem envia é o processo `backend/enviar_notificacoes.py`.
 
 ### Entrada
 
@@ -480,11 +480,13 @@ Guarda o aviso de uma decisão do síndico para ser enviado pelo WhatsApp. A fun
 { "tipo": "ocorrencia_delegada", "ocorrenciaId": 42, "destinatarioId": 3 }
 ```
 
+Para a H24: `{ "tipo": "nova_urgencia", "ocorrenciaId": 42 }`.
+
 | Campo | Tipo | Regra |
 |---|---|---|
-| tipo | texto | `ocorrencia_delegada` ou `aprovacao_lote`. `nova_urgencia` fica para a H24 |
-| ocorrenciaId | número | Ocorrência em andamento cuja última decisão é do mesmo tipo do aviso |
-| destinatarioId | número | Responsável (`responsaveis.id`) do mesmo condomínio, com o papel escolhido na decisão |
+| tipo | texto | `ocorrencia_delegada`, `aprovacao_lote` ou `nova_urgencia` |
+| ocorrenciaId | número | Ocorrência em andamento com a decisão correspondente; em `nova_urgencia`, classificação inicial urgente |
+| destinatarioId | número | Obrigatório só para os avisos da H23: responsável (`responsaveis.id`) do mesmo condomínio, com o papel escolhido na decisão |
 
 ### Saída
 
@@ -497,7 +499,9 @@ Erro: `{ "ok": false, "erros": { "destinatarioId": "Destinatário não encontrad
 | tipo | vazio ou fora da lista | Tipo de notificação inválido |
 | ocorrenciaId | vazio ou não existe | Ocorrência não encontrada |
 | ocorrenciaId | sem decisão do tipo pedido, ou decisão desfeita ou concluída | Nenhuma decisão para avisar |
+| ocorrenciaId | sem classificação inicial urgente, rebaixada ou concluída | Nenhuma urgência para avisar |
 | destinatarioId | vazio, de outro condomínio ou com outro papel | Destinatário não encontrado |
+| destinatarioId | sem síndico vinculado ao condomínio em `nova_urgencia` | Síndico não encontrado |
 
 ### Regras
 
@@ -505,12 +509,14 @@ Erro: `{ "ok": false, "erros": { "destinatarioId": "Destinatário não encontrad
 - Se não der para guardar o aviso, a decisão continua valendo e a falha vai para o log.
 - Cada decisão gera no máximo um aviso.
 - O aviso do lote espera 30 segundos antes de sair, para o "Desfazer" do síndico ter efeito. O da delegação sai na hora.
+- A classificação inicial urgente guarda `nova_urgencia` na mesma transação da ocorrência, uma vez por entrada. Prioridades normal, alta e baixa não geram alerta imediato. Falha ao guardar o alerta não impede o cadastro.
 
 ### Envio
 
 `python backend/enviar_notificacoes.py` procura avisos pendentes a cada 5 segundos e envia com `enviarMensagemWhatsapp`:
 
 - Urgências saem primeiro.
+- `nova_urgencia` vai ao celular do síndico vinculado ao condomínio, sem apresentação prévia. O texto traz condomínio, resumo e link montado com `APP_URL` para `/ocorrencia/{id}`. A decisão é feita no app.
 - Antes do primeiro aviso para um número, o responsável recebe uma apresentação com o nome do condomínio e do síndico. Se o celular mudar, a apresentação sai de novo.
 - O aviso traz condomínio, local, descrição e protocolo, como o botão "Avisar pelo WhatsApp".
 - Antes de enviar, o processo confere se a decisão ainda vale. Se o síndico desfez, decidiu de novo ou concluiu, o aviso é cancelado e não aparece no histórico.

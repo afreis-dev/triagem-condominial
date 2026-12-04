@@ -322,9 +322,10 @@ def test_enfileirar_confere_tipo_ocorrencia_e_destinatario(conexao, sindico, con
     sem_tipo = {"tipo": "Tipo de notificação inválido"}
     sem_ocorrencia = {"ocorrenciaId": "Ocorrência não encontrada"}
     sem_decisao = {"ocorrenciaId": "Nenhuma decisão para avisar"}
+    sem_urgencia = {"ocorrenciaId": "Nenhuma urgência para avisar"}
     sem_destinatario = {"destinatarioId": "Destinatário não encontrado"}
     casos = [
-        ("nova_urgencia", oid, zelador, sem_tipo),
+        ("nova_urgencia", oid, zelador, sem_urgencia),
         ("ocorrencia_delegada", "abc", zelador, sem_ocorrencia),
         ("ocorrencia_delegada", 999999, zelador, sem_ocorrencia),
         ("aprovacao_lote", oid, zelador, sem_decisao),
@@ -411,10 +412,11 @@ def test_aviso_parado_ha_mais_de_um_dia_nao_sai(conexao, condominio, equipe, wha
     assert _avisos(conexao) == [(oid, "ocorrencia_delegada", "falhou", 1, "Prazo de envio esgotado")]
 
 
-def test_aviso_de_tipo_que_o_envio_ainda_nao_conhece_fica_pendente(conexao, condominio, whatsapp):
+def test_alerta_urgente_sem_celular_do_sindico_falha_sem_envio(conexao, condominio, whatsapp):
     oid = _ocorrencia(conexao, condominio, prioridade="urgente")
     entrada = registrar_decisao(
-        {"tipo": "entrada", "ocorrenciaId": oid, "quemDecidiu": "sistema", "origem": "morador"}, conexao=conexao,
+        {"tipo": "entrada", "ocorrenciaId": oid, "quemDecidiu": "sistema", "origem": "morador",
+         "prioridadeSugerida": "urgente"}, conexao=conexao,
     )
     with conexao.cursor() as cur:
         cur.execute(
@@ -423,8 +425,9 @@ def test_aviso_de_tipo_que_o_envio_ainda_nao_conhece_fica_pendente(conexao, cond
         )
     conexao.commit()
 
-    assert enviar_proxima(conexao) is False
-    assert _avisos(conexao) == [(oid, "nova_urgencia", "pendente", 0, None)]
+    assert enviar_proxima(conexao) is True
+    assert whatsapp.mensagens == []
+    assert _avisos(conexao) == [(oid, "nova_urgencia", "falhou", 1, "Celular do síndico inválido")]
 
 
 def test_aviso_reservado_por_outro_envio_fica_de_fora(conexao, condominio, equipe, whatsapp, conectar_no_esquema):
