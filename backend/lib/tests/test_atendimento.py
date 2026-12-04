@@ -1,0 +1,64 @@
+import pytest
+
+from lib import atendimento, chatbot
+from lib.atendimento import atender
+
+
+@pytest.fixture(autouse=True)
+def sem_banco(monkeypatch):
+    monkeypatch.setattr(chatbot, "_emergencia", lambda texto: False)
+    monkeypatch.setattr(atendimento, "resolver_condominio", lambda referencia, conexao: 1)
+    memoria = {}
+    monkeypatch.setattr(
+        atendimento, "carregar_conversa",
+        lambda instancia, whatsapp_id, conexao: memoria.get((instancia, whatsapp_id)),
+    )
+    monkeypatch.setattr(
+        atendimento, "salvar_conversa",
+        lambda instancia, whatsapp_id, estado, conexao: memoria.__setitem__((instancia, whatsapp_id), estado),
+    )
+    return memoria
+
+
+class _ConexaoFake:
+    def commit(self):
+        pass
+
+    def rollback(self):
+        pass
+
+    def close(self):
+        pass
+
+
+def _msg(texto, mensagem_id):
+    return {"mensagemId": mensagem_id, "instancia": "triagem", "whatsappId": "5511999999999", "texto": texto}
+
+
+def test_mantem_a_conversa_entre_mensagens_e_envia_pro_morador():
+    enviadas = []
+    primeira = atender(_msg("tá vazando água", "m1"), _ConexaoFake(), enviar=enviadas.append)
+    assert primeira["acao"] == "perguntar_local"
+
+    segunda = atender(_msg("garagem", "m2"), _ConexaoFake(), enviar=enviadas.append)
+    assert segunda["acao"] == "oferecer_envio"
+    assert segunda["conversa"]["local"] == "garagem"
+    assert all(d["destinatario"] == "5511999999999" for d in enviadas)
+
+
+def test_conclui_a_conversa_e_abre_o_chamado(monkeypatch):
+    abertas = []
+
+    def abrir(dados, conexao=None):
+        abertas.append(dados)
+        return {"ok": True, "protocolo": "TS-000777"}
+
+    monkeypatch.setattr(atendimento, "criar_ocorrencia_por_chat", abrir)
+    enviadas = []
+
+    atender(_msg("lâmpada queimada no hall", "m1"), _ConexaoFake())
+    resultado = atender(_msg("1", "m2"), _ConexaoFake(), enviar=enviadas.append)
+
+    assert resultado["acao"] == "chamado_aberto"
+    assert abertas and abertas[0]["condominioId"] == 1
+    assert any("TS-000777" in d["texto"] for d in enviadas)
