@@ -113,7 +113,7 @@ def test_protocolo_cresce_depois_de_999999(conexao, condominio):
 
 
 def test_guarda_a_classificacao(conexao, condominio, monkeypatch):
-    monkeypatch.setattr(modulo, "classificar", lambda texto: CLASSIFICACAO)
+    monkeypatch.setattr(modulo, "classificar", lambda texto, condominio_id=None: CLASSIFICACAO)
     salvar_ocorrencia(formulario(condominio, descricao="cheiro de gás no bloco B"), conexao=conexao)
     assert linha(
         conexao,
@@ -123,13 +123,13 @@ def test_guarda_a_classificacao(conexao, condominio, monkeypatch):
 
 def test_chama_a_classificacao_com_a_descricao(conexao, condominio, monkeypatch):
     recebidos = []
-    monkeypatch.setattr(modulo, "classificar", lambda texto: recebidos.append(texto) or CLASSIFICACAO)
+    monkeypatch.setattr(modulo, "classificar", lambda texto, condominio_id=None: recebidos.append((texto, condominio_id)) or CLASSIFICACAO)
     salvar_ocorrencia(formulario(condominio, descricao="  cheiro de gás  "), conexao=conexao)
-    assert recebidos == ["cheiro de gás"]
+    assert recebidos == [("cheiro de gás", condominio)]
 
 
 def test_registra_a_entrada_no_historico(conexao, condominio, monkeypatch):
-    monkeypatch.setattr(modulo, "classificar", lambda texto: CLASSIFICACAO)
+    monkeypatch.setattr(modulo, "classificar", lambda texto, condominio_id=None: CLASSIFICACAO)
     resposta = salvar_ocorrencia(formulario(condominio), conexao=conexao)
     assert contar(conexao, "registros_decisao") == 1
     assert linha(
@@ -180,7 +180,7 @@ def test_apartamento_obrigatorio_quando_o_po_decidir(conexao, condominio, monkey
     assert salvar_ocorrencia(formulario(condominio, origem="funcionario", apartamento=""), conexao=conexao)["ok"] is True
 
 
-def classificacao_que_falha(texto):
+def classificacao_que_falha(texto, condominio_id=None):
     """Simula uma classificação que quebra."""
     raise RuntimeError("serviço fora do ar")
 
@@ -205,7 +205,7 @@ def test_nao_confirma_a_transacao_quando_recebe_a_conexao(conexao, condominio):
 
 
 def test_etapa_final_que_falha_cai_em_nao_classificada_e_registra_a_entrada(conexao, condominio, monkeypatch):
-    monkeypatch.setattr(modulo, "classificar", lambda texto: {**CLASSIFICACAO, "motivo": "a\x00b"})
+    monkeypatch.setattr(modulo, "classificar", lambda texto, condominio_id=None: {**CLASSIFICACAO, "motivo": "a\x00b"})
     resposta = salvar_ocorrencia(formulario(condominio), conexao=conexao)
     assert resposta == {"ok": True, "ocorrenciaId": 1, "protocolo": "TS-000001"}
     assert linha(conexao, "SELECT prioridade, motivo FROM ocorrencias") == (None, "não classificada, revisar")
@@ -215,7 +215,7 @@ def test_etapa_final_que_falha_cai_em_nao_classificada_e_registra_a_entrada(cone
 
 @pytest.mark.parametrize(
     "classificar",
-    [classificacao_que_falha, lambda texto: {}, lambda texto: None, lambda texto: {**CLASSIFICACAO, "prioridade": "critica"}],
+    [classificacao_que_falha, lambda texto, condominio_id=None: {}, lambda texto, condominio_id=None: None, lambda texto, condominio_id=None: {**CLASSIFICACAO, "prioridade": "critica"}],
 )
 def test_ocorrencia_continua_salva_se_a_classificacao_falhar(conexao, condominio, monkeypatch, classificar):
     monkeypatch.setattr(modulo, "classificar", classificar)
@@ -231,7 +231,7 @@ def test_ocorrencia_continua_salva_se_a_classificacao_falhar(conexao, condominio
 def test_ocorrencia_e_gravada_antes_de_classificar(conexao, condominio, monkeypatch):
     vistas = []
 
-    def espiar(texto):
+    def espiar(texto, condominio_id=None):
         vistas.append(contar(conexao, "ocorrencias"))
         return CLASSIFICACAO
 
@@ -246,7 +246,7 @@ def test_com_confirmar_a_ocorrencia_ja_esta_no_banco_quando_classifica(
 ):
     vistas = []
 
-    def espiar(texto):
+    def espiar(texto, condominio_id=None):
         vistas.append(contar_confirmadas())
         return CLASSIFICACAO
 
@@ -257,7 +257,7 @@ def test_com_confirmar_a_ocorrencia_ja_esta_no_banco_quando_classifica(
 
 @pytest.mark.parametrize(
     "classificar",
-    [classificacao_que_falha, lambda texto: {}, lambda texto: None, lambda texto: {**CLASSIFICACAO, "prioridade": "critica"}],
+    [classificacao_que_falha, lambda texto, condominio_id=None: {}, lambda texto, condominio_id=None: None, lambda texto, condominio_id=None: {**CLASSIFICACAO, "prioridade": "critica"}],
 )
 def test_palavra_de_risco_trava_mesmo_se_a_classificacao_falhar(conexao, condominio, monkeypatch, classificar):
     monkeypatch.setattr(modulo, "classificar", classificar)
@@ -270,7 +270,7 @@ def test_palavra_de_risco_trava_mesmo_se_a_classificacao_falhar(conexao, condomi
 
 
 def test_palavra_de_risco_trava_mesmo_se_o_banco_recusar_a_classificacao(conexao, condominio, monkeypatch):
-    monkeypatch.setattr(modulo, "classificar", lambda texto: {**CLASSIFICACAO, "motivo": "a\x00b"})
+    monkeypatch.setattr(modulo, "classificar", lambda texto, condominio_id=None: {**CLASSIFICACAO, "motivo": "a\x00b"})
     salvar_ocorrencia(formulario(condominio, descricao="tem fumaça no corredor"), conexao=conexao)
     assert linha(conexao, "SELECT prioridade, motivo, travada, palavra_de_risco FROM ocorrencias") == (
         "urgente", "palavra de risco: fumaça", True, "fumaça",
@@ -280,7 +280,7 @@ def test_palavra_de_risco_trava_mesmo_se_o_banco_recusar_a_classificacao(conexao
 
 def test_se_a_trava_tambem_falhar_fica_nao_classificada(conexao, condominio, monkeypatch):
     monkeypatch.setattr(modulo, "classificar", classificacao_que_falha)
-    monkeypatch.setattr(modulo, "aplicarTravaDeRisco", lambda texto, resultado: classificacao_que_falha(texto))
+    monkeypatch.setattr(modulo, "aplicarTravaDeRisco", lambda texto, resultado, condominio_id=None: classificacao_que_falha(texto))
     resposta = salvar_ocorrencia(formulario(condominio, descricao="tem cheiro de gás"), conexao=conexao)
     assert resposta["ok"] is True
     assert linha(conexao, "SELECT prioridade, motivo, travada FROM ocorrencias") == (
