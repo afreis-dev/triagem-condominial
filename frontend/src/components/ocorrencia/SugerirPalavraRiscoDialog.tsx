@@ -22,7 +22,7 @@ export function SugerirPalavraRiscoDialog({
   open: boolean;
   aoFechar: () => void;
   condominioId: string;
-  condominioNome?: string;
+  condominioNome?: string | undefined;
 }) {
   const [palavra, setPalavra] = useState("");
   const [salvando, setSalvando] = useState(false);

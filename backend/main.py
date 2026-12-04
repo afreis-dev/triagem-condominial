@@ -24,8 +24,10 @@ from lib.concluir_ocorrencia import concluir_ocorrencia
 from lib.auth import criar_token, verificar_senha
 from lib.auth_deps import COOKIE_SESSAO, sindico_autenticado, sindico_com_csrf, verificar_acesso_ocorrencia
 from rotas.fila import rota_listar_fila
+from rotas.whatsapp import router as whatsapp_router
 
 app = FastAPI(title="Triagem Condominial")
+app.include_router(whatsapp_router)
 ORIGENS_FRONTEND = [
     origem.strip() for origem in os.getenv(
         "FRONTEND_ORIGINS",

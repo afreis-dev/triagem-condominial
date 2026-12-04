@@ -19,6 +19,7 @@ TABELAS = {
     "palavras_risco",
     "ocorrencias",
     "registros_decisao",
+    "mensagens_whatsapp",
 }
 
 
@@ -55,6 +56,19 @@ def test_todas_as_tabelas_existem():
     try:
         tabelas = set(inspect(engine).get_table_names())
         assert TABELAS.issubset(tabelas)
+    finally:
+        engine.dispose()
+
+
+def test_mensagem_whatsapp_unica_por_instancia_e_id():
+    url = os.environ["TEST_DATABASE_URL"]
+    engine = create_engine(url)
+    try:
+        restricoes = inspect(engine).get_unique_constraints("mensagens_whatsapp")
+        assert any(
+            set(restricao["column_names"]) == {"instancia", "mensagem_id"}
+            for restricao in restricoes
+        )
     finally:
         engine.dispose()
 

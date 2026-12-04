@@ -3,6 +3,7 @@ import { useMemo } from "react";
 import { RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { AuthGuard } from "@/components/AuthGuard";
+import { BarraPolegar } from "@/components/BarraPolegar";
 import { MenuSindico } from "@/components/MenuSindico";
 import { AprovacaoLote } from "@/components/fila/AprovacaoLote";
 import { ColarMensagemDialog } from "@/components/fila/ColarMensagemDialog";
@@ -21,6 +22,7 @@ import {
   type Prioridade,
   type Status,
 } from "@/lib/ocorrencias";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { useFilaApi } from "@/lib/fila-api";
 import { cn } from "@/lib/utils";
 
@@ -64,7 +66,9 @@ export const Route = createFileRoute("/fila")({
 function FilaProtegida() {
   return (
     <AuthGuard>
-      <FilaPage />
+      <BarraPolegar>
+        <FilaPage />
+      </BarraPolegar>
     </AuthGuard>
   );
 }
@@ -72,6 +76,7 @@ function FilaProtegida() {
 function FilaPage() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
+  const celular = useIsMobile();
   const fila = useFilaApi();
   const todas = useMemo(() => fila.data ?? [], [fila.data]);
   const condominios = useMemo(() => {
@@ -110,8 +115,20 @@ function FilaPage() {
     toast.success("Ocorrência criada");
   }
 
+  const atualizar = (
+    <Button
+      variant="outline"
+      className="max-md:size-11 max-md:p-0"
+      onClick={() => void fila.refetch()}
+      disabled={fila.isFetching}
+    >
+      <RefreshCw className={fila.isFetching ? "animate-spin" : undefined} aria-hidden />
+      <span className="max-md:sr-only">Atualizar</span>
+    </Button>
+  );
+
   return (
-    <div className="min-h-screen pb-10">
+    <div className="min-h-screen pb-10 max-md:pb-24">
       <header className="sticky top-0 z-20 border-b bg-surface/95 shadow-bar backdrop-blur supports-[backdrop-filter]:bg-surface/80">
         <div className="mx-auto max-w-5xl px-4 pt-3 sm:px-6">
           <div className="flex items-center justify-between gap-3">
@@ -119,10 +136,11 @@ function FilaPage() {
               <p className="font-mono text-[10px] font-medium uppercase tracking-[0.18em] text-muted-foreground">
                 Painel do Síndico
               </p>
-              <h1 className="truncate text-lg font-semibold leading-tight">Fila de ocorrências</h1>
+              <h1 className="text-lg font-semibold leading-tight sm:truncate">Fila de ocorrências</h1>
             </div>
           <div className="flex items-center gap-2">
             <ColarMensagemDialog aoSalvar={atualizarAposSalvar} />
+            {celular && atualizar}
             <MenuSindico />
           </div>
           </div>
@@ -136,7 +154,7 @@ function FilaPage() {
                   aria-selected={ativo}
                   onClick={() => set({ aba: s.id === "nova" ? undefined : s.id })}
                   className={cn(
-                    "flex flex-1 items-center justify-center gap-1.5 border-b-2 px-2 pb-2.5 pt-1.5 text-sm font-medium transition-colors sm:flex-none sm:px-4",
+                    "flex flex-1 items-center justify-center gap-1.5 border-b-2 px-2 pb-2.5 pt-1.5 text-sm font-medium transition-colors max-sm:min-h-11 max-sm:flex-auto max-sm:gap-1 max-sm:px-0 max-[359px]:text-[13px] sm:flex-none sm:px-4",
                     ativo
                       ? "border-primary text-foreground"
                       : "border-transparent text-muted-foreground hover:text-foreground",
@@ -159,13 +177,14 @@ function FilaPage() {
       </header>
 
       <main className="mx-auto flex max-w-5xl flex-col gap-4 px-4 pt-4 sm:px-6 sm:pt-6">
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3 max-md:contents">
           <AprovacaoLote />
-          <Button variant="outline" onClick={() => void fila.refetch()} disabled={fila.isFetching}>
-            <RefreshCw className={fila.isFetching ? "animate-spin" : undefined} aria-hidden />
-            Atualizar
-          </Button>
-          {fila.isFetching && <p role="status">Buscando ocorrências…</p>}
+          {!celular && atualizar}
+          {fila.isFetching && (
+            <p role="status" className={fila.isPending ? undefined : "max-md:sr-only"}>
+              Buscando ocorrências…
+            </p>
+          )}
         </div>
         <PrioritySummary
           contagem={resumo}
@@ -194,7 +213,7 @@ function FilaPage() {
               {lista.length} {lista.length === 1 ? "ocorrência" : "ocorrências"} · página {pagina} de{" "}
               {totalPaginas}
             </p>
-            <ul className="grid gap-y-2 lg:grid-cols-2 lg:gap-x-3">
+            <ul className="grid grid-cols-1 gap-y-2 lg:grid-cols-2 lg:gap-x-3">
               {itens.map((o) => (
                 <li key={o.id}>
                   <CartaoOcorrencia ocorrencia={o} demonstracao={false} />
