@@ -41,6 +41,8 @@ def test_envia_texto_e_retorna_apenas_aceite(monkeypatch):
 @pytest.mark.parametrize("dados", [
     {"destinatario": "grupo@g.us", "texto": "Teste"},
     {"destinatario": "123", "texto": "Teste"},
+    {"destinatario": "(11) 99999-9999", "texto": "Teste"},
+    {"destinatario": "1133334444", "texto": "Teste"},
     {"destinatario": "5511999999999", "texto": "  "},
 ])
 def test_rejeita_entrada_invalida_sem_chamar_provedor(monkeypatch, dados):

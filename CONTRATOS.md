@@ -454,7 +454,7 @@ Centraliza o envio de texto para a Evolution API. O restante do backend chama es
 
 | Campo | Tipo | Regra |
 |---|---|---|
-| destinatario | texto | Número com 10 a 15 dígitos após remover pontuação; enviado ao provedor apenas com dígitos |
+| destinatario | texto | Número brasileiro com DDI `55`, DDD e 8 ou 9 dígitos; aceita pontuação e envia ao provedor apenas dígitos |
 | texto | texto | Mensagem não vazia, com até 2.000 caracteres |
 
 A URL, a instância, a chave de API e o timeout vêm do ambiente, não dos dados de entrada.
