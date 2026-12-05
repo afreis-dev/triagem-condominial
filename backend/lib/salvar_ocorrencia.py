@@ -80,10 +80,10 @@ def _validar(dados):
     return erros, valores
 
 
-def _classificar(descricao):
+def _classificar(descricao, condominio_id=None, conexao=None):
     """Classifica a descrição. Se a classificação falhar ou vier inválida, devolve None."""
     try:
-        resultado = classificar(descricao)
+        resultado = classificar(descricao, condominio_id, conexao)
         if resultado["prioridade"] not in PRIORIDADES:
             return None
         return {
@@ -99,10 +99,11 @@ def _classificar(descricao):
         return None
 
 
-def _sem_classificacao(descricao):
+
+def _sem_classificacao(descricao, condominio_id=None):
     """Sem classificação, a trava de risco ainda vale: com palavra de risco, a ocorrência fica urgente."""
     try:
-        trava = aplicarTravaDeRisco(descricao, {"travada": False})
+        trava = aplicarTravaDeRisco(descricao, {"travada": False}, condominio_id=condominio_id)
         if not trava["travada"]:
             return SEM_CLASSIFICACAO
         return {
@@ -158,11 +159,13 @@ def _salvar(conexao, erros, valores, confirmar):
         conexao.commit()
 
     descricao, origem = valores["descricao"], valores["origem"]
-    classificacao = _classificar(descricao) or _sem_classificacao(descricao)
+    condominio_id = valores["condominio_id"]
+    classificacao = _classificar(descricao, condominio_id, conexao) or _sem_classificacao(descricao, condominio_id)
     try:
         _guardar_e_registrar(conexao, ocorrencia_id, origem, classificacao)
     except Exception:
-        _guardar_e_registrar(conexao, ocorrencia_id, origem, _sem_classificacao(descricao))
+        _guardar_e_registrar(conexao, ocorrencia_id, origem, _sem_classificacao(descricao, condominio_id))
+
     if confirmar:
         conexao.commit()
     return {"ok": True, "ocorrenciaId": ocorrencia_id, "protocolo": protocolo}

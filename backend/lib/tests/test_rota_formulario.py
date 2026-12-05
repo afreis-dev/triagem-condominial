@@ -55,9 +55,9 @@ def test_a_ocorrencia_ja_esta_no_banco_quando_a_classificacao_roda(
     classificar = modulo.classificar
     vistas = []
 
-    def espiar(texto):
+    def espiar(texto, *args, **kwargs):
         vistas.append(contar_confirmadas())
-        return classificar(texto)
+        return classificar(texto, *args, **kwargs)
 
     monkeypatch.setattr(modulo, "classificar", espiar)
     resposta = enviar(cliente)

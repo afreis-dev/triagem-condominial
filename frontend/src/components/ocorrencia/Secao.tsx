@@ -2,18 +2,20 @@ import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 export function Secao({
+  id,
   titulo,
   icone,
   children,
   className,
 }: {
+  id?: string;
   titulo: string;
   icone?: ReactNode;
   children: ReactNode;
   className?: string;
 }) {
   return (
-    <section className={cn("rounded-xl border bg-card p-4 shadow-card sm:p-5", className)}>
+    <section id={id} className={cn("rounded-xl border bg-card p-4 shadow-card sm:p-5", className)}>
       <h2 className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
         {icone}
         {titulo}
