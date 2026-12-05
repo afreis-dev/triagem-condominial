@@ -147,7 +147,7 @@ Python: `backend/lib/registrar_decisao.py` → `registrar_decisao(dados)`. Hist�
 
 Rascunho feito a partir da H14 e do plano da Sprint 1. Conferir com o `contrato-registrarDecisao.md` antes da aprovação.
 
-Grava um registro no histórico da ocorrência. Toda decisão passa por aqui: entrada, confirmação ou mudança de prioridade, ação, conclusão e aprovação em lote. A aprovação em lote chama a função uma vez por ocorrência.
+Grava um registro no histórico da ocorrência. Toda decisão passa por aqui: entrada, confirmação ou mudança de prioridade, ação, conclusão e aprovação em lote. A aprovação em lote chama a função uma vez por ocorrência. O envio automático da H23 também registra cada aviso enviado ou que falhou.
 
 ### Entrada
 
@@ -155,7 +155,7 @@ Campos de todos os tipos:
 
 | Campo | Tipo | Regra |
 |---|---|---|
-| tipo | texto | `entrada`, `prioridade_confirmada`, `prioridade_alterada`, `acao`, `conclusao` ou `aprovacao_lote` |
+| tipo | texto | `entrada`, `prioridade_confirmada`, `prioridade_alterada`, `acao`, `conclusao`, `aprovacao_lote`, `desfazer_aprovacao_lote`, `aviso_enviado` ou `aviso_falhou` |
 | ocorrenciaId | número | Ocorrência que recebeu a decisão |
 | quemDecidiu | texto | `sistema` ou `sindico` |
 
@@ -169,6 +169,7 @@ Campos de cada tipo:
 | acao | O síndico escolhe delegar, agendar ou eu mesmo cuido | acao. Mais responsavel se `delegar`, dataAgendada se `agendar` | nota |
 | conclusao | O síndico conclui | | |
 | aprovacao_lote | O síndico aprova em lote | prioridadeFinal, responsavel | |
+| aviso_enviado, aviso_falhou | O envio automático avisa o responsável, ou desiste (H23) | responsavel | nota |
 
 Valores:
 
@@ -214,7 +215,7 @@ Sucesso:
 | prioridadeSugerida, prioridadeFinal | vazia ou fora da lista. Em `entrada`, só se fora da lista | Prioridade inválida |
 | motivo | vazio em `prioridade_alterada` | Informe o motivo da mudança |
 | acao | vazia ou fora da lista | Escolha a ação |
-| responsavel | vazio em `delegar` e em `aprovacao_lote` | Escolha o responsável |
+| responsavel | vazio em `delegar`, em `aprovacao_lote` e nos avisos | Escolha o responsável |
 | dataAgendada | vazia em `agendar` | Escolha a data do agendamento |
 
 ### Registro não muda
@@ -468,3 +469,59 @@ Falha tratada: `{ "ok": false, "erros": { "envio": "Não foi possível enviar a 
 Entrada inválida: `{ "ok": false, "erros": { "destinatario": "Número inválido" } }` (ou erro no campo `texto`).
 
 `ok: true` não comprova entrega nem leitura. Timeout, erro HTTP e resposta inesperada são registrados para diagnóstico, sem expor a chave de API ou detalhes internos na resposta.
+
+## enfileirarNotificacao(dados)
+
+Python: `backend/lib/notificacoes.py` → `enfileirar_notificacao(dados)`. Histórias H23 (SQU-112) e H24 (SQU-113).
+
+Guarda o aviso de uma decisão do síndico ou o alerta de uma nova urgência para ser enviado pelo WhatsApp. A função só grava. Quem envia é o processo `backend/enviar_notificacoes.py`.
+
+### Entrada
+
+```json
+{ "tipo": "ocorrencia_delegada", "ocorrenciaId": 42, "destinatarioId": 3 }
+```
+
+Para a H24: `{ "tipo": "nova_urgencia", "ocorrenciaId": 42 }`.
+
+| Campo | Tipo | Regra |
+|---|---|---|
+| tipo | texto | `ocorrencia_delegada`, `aprovacao_lote` ou `nova_urgencia` |
+| ocorrenciaId | número | Ocorrência em andamento com a decisão correspondente; em `nova_urgencia`, classificação inicial urgente |
+| destinatarioId | número | Obrigatório só para os avisos da H23: responsável (`responsaveis.id`) do mesmo condomínio, com o papel escolhido na decisão |
+
+### Saída
+
+Aviso guardado: `{ "ok": true, "notificacaoId": 78, "status": "pendente" }`. Pedir de novo para a mesma decisão devolve o mesmo aviso, com o status atual: `pendente`, `enviada`, `falhou` ou `cancelada`.
+
+Erro: `{ "ok": false, "erros": { "destinatarioId": "Destinatário não encontrado" } }`.
+
+| Campo | Quando | Mensagem |
+|---|---|---|
+| tipo | vazio ou fora da lista | Tipo de notificação inválido |
+| ocorrenciaId | vazio ou não existe | Ocorrência não encontrada |
+| ocorrenciaId | sem decisão do tipo pedido, ou decisão desfeita ou concluída | Nenhuma decisão para avisar |
+| ocorrenciaId | sem classificação inicial urgente, rebaixada ou concluída | Nenhuma urgência para avisar |
+| destinatarioId | vazio, de outro condomínio ou com outro papel | Destinatário não encontrado |
+| destinatarioId | sem síndico vinculado ao condomínio em `nova_urgencia` | Síndico não encontrado |
+
+### Regras
+
+- Delegar ao zelador ou à portaria e aprovar o lote guardam o aviso na mesma transação da decisão. Agendar, "eu mesmo cuido" e ocorrências que ficam com o síndico não geram aviso.
+- Se não der para guardar o aviso, a decisão continua valendo e a falha vai para o log.
+- Cada decisão gera no máximo um aviso.
+- O aviso do lote espera 30 segundos antes de sair, para o "Desfazer" do síndico ter efeito. O da delegação sai na hora.
+- A classificação inicial urgente guarda `nova_urgencia` na mesma transação da ocorrência, uma vez por entrada. Prioridades normal, alta e baixa não geram alerta imediato. Falha ao guardar o alerta não impede o cadastro.
+
+### Envio
+
+`python backend/enviar_notificacoes.py` procura avisos pendentes a cada 5 segundos e envia com `enviarMensagemWhatsapp`:
+
+- Urgências saem primeiro.
+- `nova_urgencia` vai ao celular do síndico vinculado ao condomínio, sem apresentação prévia. O texto traz condomínio, resumo e link montado com `APP_URL` para `/ocorrencia/{id}`. A decisão é feita no app.
+- Antes do primeiro aviso para um número, o responsável recebe uma apresentação com o nome do condomínio e do síndico. Se o celular mudar, a apresentação sai de novo.
+- O aviso traz condomínio, local, descrição e protocolo, como o botão "Avisar pelo WhatsApp".
+- Antes de enviar, o processo confere se a decisão ainda vale. Se o síndico desfez, decidiu de novo ou concluiu, o aviso é cancelado e não aparece no histórico.
+- São até 3 tentativas, com 1 e 2 minutos de espera entre elas. Celular inválido, 3 falhas ou aviso parado há mais de um dia viram `falhou`.
+- Aviso enviado registra `aviso_enviado` no histórico da ocorrência. Aviso que falhou registra `aviso_falhou`, para o síndico saber que precisa avisar de outro jeito.
+- Se o provedor aceitar a mensagem mas a resposta não chegar a tempo, o mesmo aviso pode sair de novo na tentativa seguinte.

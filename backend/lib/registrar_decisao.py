@@ -4,7 +4,10 @@ from datetime import date
 from .conexao import conectar
 from .dominio import ORIGENS, PRIORIDADES, RESPONSAVEIS, inteiro, texto
 
-TIPOS = ("entrada", "prioridade_confirmada", "prioridade_alterada", "acao", "conclusao", "aprovacao_lote", "desfazer_aprovacao_lote")
+TIPOS = (
+    "entrada", "prioridade_confirmada", "prioridade_alterada", "acao", "conclusao",
+    "aprovacao_lote", "desfazer_aprovacao_lote", "aviso_enviado", "aviso_falhou",
+)
 QUEM_DECIDIU = ("sistema", "sindico")
 ACOES = ("delegar", "agendar", "eu_mesmo")
 CAMPOS = (
@@ -104,6 +107,11 @@ def _validar(dados):
         _validar_acao(dados, erros, valores)
     elif tipo in ("aprovacao_lote", "desfazer_aprovacao_lote"):
         valores["prioridade_final"] = _prioridade(dados, "prioridadeFinal", erros)
+        valores["responsavel"] = texto(dados.get("responsavel"))
+        if valores["responsavel"] not in RESPONSAVEIS:
+            erros["responsavel"] = "Escolha o responsável"
+    elif tipo in ("aviso_enviado", "aviso_falhou"):
+        valores["nota"] = texto(dados.get("nota"))
         valores["responsavel"] = texto(dados.get("responsavel"))
         if valores["responsavel"] not in RESPONSAVEIS:
             erros["responsavel"] = "Escolha o responsável"

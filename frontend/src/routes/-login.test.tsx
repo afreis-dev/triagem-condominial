@@ -18,7 +18,8 @@ afterEach(() => {
   navegar.mockReset();
 });
 
-function abrirLogin() {
+function abrirLogin(ocorrenciaId?: string) {
+  vi.spyOn(Route, "useSearch").mockReturnValue({ ocorrenciaId });
   const Login = Route.options.component!;
   const queryClient = new QueryClient();
   render(<QueryClientProvider client={queryClient}><Login /></QueryClientProvider>);
@@ -52,4 +53,16 @@ it("aceita celular no identificador e encaminha para a fila após o login", asyn
   await waitFor(() => expect(entrar).toHaveBeenCalledWith("(19) 99123-4567", "senha"));
   await waitFor(() => expect(navegar).toHaveBeenCalledWith({ to: "/fila", search: {} }));
   expect(queryClient.getQueryData(CHAVE_SINDICO)).toEqual(sindico);
+});
+
+it("abre a ocorrência do alerta após o login", async () => {
+  vi.mocked(entrar).mockResolvedValue({ id: 7, nome: "Síndico Teste", email: "sindico@teste.com" });
+  const { navegar } = abrirLogin("142");
+  fireEvent.change(screen.getByLabelText("E-mail ou celular"), { target: { value: "sindico@teste.com" } });
+  fireEvent.change(screen.getByLabelText("Senha"), { target: { value: "senha" } });
+  fireEvent.click(screen.getByRole("button", { name: "Entrar" }));
+
+  await waitFor(() => expect(navegar).toHaveBeenCalledWith({
+    to: "/ocorrencia/$id", params: { id: "142" },
+  }));
 });

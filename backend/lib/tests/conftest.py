@@ -2,13 +2,27 @@ import os
 import sys
 import uuid
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import psycopg2
 import pytest
+from dotenv import load_dotenv
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+load_dotenv(Path(__file__).resolve().parents[3] / ".env")
 
 SCHEMA = Path(__file__).with_name("schema_teste.sql")
+
+
+@pytest.fixture(autouse=True)
+def usar_banco_de_teste(monkeypatch):
+    """Impede que conexões abertas pelo código testado usem o banco de desenvolvimento."""
+    url = os.environ.get("TEST_DATABASE_URL")
+    if url:
+        if urlsplit(url).path == "/triagem_db_dev":
+            pytest.fail("TEST_DATABASE_URL não pode apontar para triagem_db_dev")
+        monkeypatch.setenv("APP_ENV", "development")
+        monkeypatch.setenv("DATABASE_URL_DEV", url)
 
 
 @pytest.fixture(autouse=True)
