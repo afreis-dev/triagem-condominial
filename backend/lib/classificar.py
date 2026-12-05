@@ -2,9 +2,11 @@ import re
 import unicodedata
 
 try:
+    from .aprendizado import ajustar_por_aprendizado
     from .classificar_ia import classificar_com_ia
     from .regras import REGRAS
 except ImportError:
+    from aprendizado import ajustar_por_aprendizado
     from classificar_ia import classificar_com_ia
     from regras import REGRAS
 
@@ -108,10 +110,13 @@ def aplicarTravaDeRisco(texto, resultado, condominio_id=None):
         resultado["fonte"] = "regras"
     return resultado
 
-def classificar(texto, condominio_id=None):
+
+def classificar(texto, condominio_id=None, conexao=None):
+    """Pede a classificação à IA, se estiver ligada, e usa as regras se ela falhar."""
     resultado = classificar_com_ia(texto)
     if resultado is None:
         return classificar_por_regras(texto, condominio_id=condominio_id)
+    resultado = ajustar_por_aprendizado(texto, resultado, condominio_id, conexao)
     resultado = aplicarTravaDeRisco(texto, resultado, condominio_id=condominio_id)
     if resultado["travada"] and resultado["categoria"] == "nao_reconhecida":
         resultado["categoria"] = classificar_por_regras(texto, condominio_id=condominio_id)["categoria"]
