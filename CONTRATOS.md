@@ -428,7 +428,7 @@ Recebe uma mensagem normalizada pelo módulo de integração, verifica se é nov
 - A combinação `instancia + mensagemId` é única no banco. A reentrega do webhook não grava outra mensagem nem dispara novo processamento.
 - O módulo de integração ignora eventos não suportados e mensagens enviadas pelo próprio bot antes de chamar esta função.
 - `POST /integracoes/whatsapp/webhook` autentica o evento da Evolution sem usar o JWT do síndico, normaliza os campos, chama esta função e responde sem esperar o chatbot.
-- A chave da integração fica no `.env`, fora do repositório.
+- O webhook compara o cabeçalho `X-Webhook-Secret` com `WHATSAPP_WEBHOOK_SECRET` do `.env` da raiz. Sem configuração, responde HTTP 503; com segredo ausente ou incorreto, HTTP 401. A chave `EVOLUTION_API_KEY`, usada para enviar mensagens, é independente desse segredo.
 
 ### Saída
 
@@ -455,7 +455,7 @@ Centraliza o envio de texto para a Evolution API. O restante do backend chama es
 | Campo | Tipo | Regra |
 |---|---|---|
 | destinatario | texto | Número brasileiro com DDI `55`, DDD e 8 ou 9 dígitos; aceita pontuação e envia ao provedor apenas dígitos |
-| texto | texto | Mensagem de texto a enviar |
+| texto | texto | Mensagem não vazia, com até 2.000 caracteres |
 
 A URL, a instância, a chave de API e o timeout vêm do ambiente, não dos dados de entrada.
 
@@ -464,5 +464,7 @@ A URL, a instância, a chave de API e o timeout vêm do ambiente, não dos dados
 Provedor aceitou o envio: `{ "ok": true, "mensagemId": "XYZ789", "status": "aceita_pelo_provedor" }`.
 
 Falha tratada: `{ "ok": false, "erros": { "envio": "Não foi possível enviar a mensagem" } }`.
+
+Entrada inválida: `{ "ok": false, "erros": { "destinatario": "Número inválido" } }` (ou erro no campo `texto`).
 
 `ok: true` não comprova entrega nem leitura. Timeout, erro HTTP e resposta inesperada são registrados para diagnóstico, sem expor a chave de API ou detalhes internos na resposta.

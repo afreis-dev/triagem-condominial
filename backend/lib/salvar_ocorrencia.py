@@ -97,7 +97,7 @@ def _classificar(descricao, condominio_id=None, conexao=None):
         }
     except Exception:
         return None
-    
+
 
 
 def _sem_classificacao(descricao, condominio_id=None):
@@ -165,7 +165,7 @@ def _salvar(conexao, erros, valores, confirmar):
         _guardar_e_registrar(conexao, ocorrencia_id, origem, classificacao)
     except Exception:
         _guardar_e_registrar(conexao, ocorrencia_id, origem, _sem_classificacao(descricao, condominio_id))
-        
+
     if confirmar:
         conexao.commit()
     return {"ok": True, "ocorrenciaId": ocorrencia_id, "protocolo": protocolo}
