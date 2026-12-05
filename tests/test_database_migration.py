@@ -20,6 +20,7 @@ TABELAS = {
     "ocorrencias",
     "registros_decisao",
     "mensagens_whatsapp",
+    "notificacoes",
 }
 
 
@@ -73,6 +74,16 @@ def test_mensagem_whatsapp_unica_por_instancia_e_id():
         engine.dispose()
 
 
+def test_um_aviso_por_decisao():
+    url = os.environ["TEST_DATABASE_URL"]
+    engine = create_engine(url)
+    try:
+        restricoes = inspect(engine).get_unique_constraints("notificacoes")
+        assert any(restricao["column_names"] == ["registro_id"] for restricao in restricoes)
+    finally:
+        engine.dispose()
+
+
 def test_chaves_estrangeiras():
     url = os.environ["TEST_DATABASE_URL"]
     engine = create_engine(url)
@@ -82,6 +93,7 @@ def test_chaves_estrangeiras():
         "responsaveis": ("condominio_id", "condominios"),
         "ocorrencias": ("condominio_id", "condominios"),
         "registros_decisao": ("ocorrencia_id", "ocorrencias"),
+        "notificacoes": ("registro_id", "registros_decisao"),
     }
 
     try:

@@ -16,6 +16,8 @@ from backend.lib.salvar_ocorrencia import salvar_ocorrencia
 from backend.lib.registrar_decisao import registrar_decisao
 from backend.lib.concluir_ocorrencia import concluir_ocorrencia
 from backend.lib.whatsapp import receber_mensagem_whatsapp
+from backend.lib import notificacoes
+from backend.lib.notificacoes import enfileirar_notificacao
 
 
 modulo_salvar = importlib.import_module(
@@ -439,4 +441,100 @@ def test_identificador_duplicado_rejeitado(
                 VALUES (%s, 'Duplicado')
                 """,
                 (identificador,),
+            )
+
+
+def delegar_ao_zelador(conexao, condominio):
+    with conexao.cursor() as cur:
+        cur.execute(
+            """
+            INSERT INTO responsaveis (condominio_id, papel, nome, celular)
+            VALUES (%s, 'zelador', 'Zelador de teste', '(11) 90000-0000')
+            RETURNING id
+            """,
+            (condominio,),
+        )
+        responsavel_id = cur.fetchone()[0]
+
+    ocorrencia_id = criar_ocorrencia(conexao, condominio)["ocorrenciaId"]
+    decisao = registrar_decisao(
+        {
+            "ocorrenciaId": ocorrencia_id,
+            "tipo": "acao",
+            "quemDecidiu": "sindico",
+            "acao": "delegar",
+            "responsavel": "zelador",
+        },
+        conexao=conexao,
+    )
+    assert decisao["ok"] is True
+
+    with conexao.cursor() as cur:
+        cur.execute(
+            "UPDATE ocorrencias SET status = 'em_andamento' WHERE id = %s",
+            (ocorrencia_id,),
+        )
+
+    return ocorrencia_id, decisao["registroId"], responsavel_id
+
+
+def test_aviso_ao_responsavel_no_esquema_real(conexao, condominio):
+    ocorrencia_id, _, responsavel_id = delegar_ao_zelador(conexao, condominio)
+    dados = {
+        "tipo": "ocorrencia_delegada",
+        "ocorrenciaId": ocorrencia_id,
+        "destinatarioId": responsavel_id,
+    }
+
+    aviso = enfileirar_notificacao(dados, conexao=conexao)
+
+    assert aviso["ok"] is True
+    assert aviso["status"] == "pendente"
+    assert enfileirar_notificacao(dados, conexao=conexao) == aviso
+
+    with conexao.cursor() as cur:
+        cur.execute(notificacoes.RESERVAR, (list(notificacoes.DECISOES),))
+        assert cur.fetchone() == (aviso["notificacaoId"], responsavel_id, 1)
+
+        cur.execute(notificacoes.BUSCAR_AVISO, (aviso["notificacaoId"],))
+        assert cur.fetchone() is not None
+
+    for tipo in ("aviso_enviado", "aviso_falhou"):
+        assert registrar_decisao(
+            {
+                "ocorrenciaId": ocorrencia_id,
+                "tipo": tipo,
+                "quemDecidiu": "sistema",
+                "responsavel": "zelador",
+                "nota": "Teste do aviso",
+            },
+            conexao=conexao,
+        )["ok"] is True
+
+
+@pytest.mark.parametrize(
+    "campo, valor",
+    [("tipo", "lembrete"), ("status", "lida"), ("responsavel_id", None)],
+)
+def test_notificacao_invalida_rejeitada(conexao, condominio, campo, valor):
+    ocorrencia_id, registro_id, responsavel_id = delegar_ao_zelador(
+        conexao, condominio
+    )
+    linha = {
+        "tipo": "ocorrencia_delegada",
+        "status": "pendente",
+        "responsavel_id": responsavel_id,
+        campo: valor,
+    }
+
+    with conexao.cursor() as cur:
+        with pytest.raises(psycopg2.errors.CheckViolation):
+            cur.execute(
+                """
+                INSERT INTO notificacoes
+                    (tipo, status, ocorrencia_id, registro_id, responsavel_id)
+                VALUES (%(tipo)s, %(status)s, %(ocorrencia)s, %(registro)s,
+                        %(responsavel_id)s)
+                """,
+                {**linha, "ocorrencia": ocorrencia_id, "registro": registro_id},
             )

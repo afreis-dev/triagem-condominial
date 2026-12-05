@@ -121,4 +121,34 @@ describe("mapearRegistro", () => {
     const evento = mapearRegistro({ ...base, tipo: "desfazer_aprovacao_lote" });
     expect(evento.acao).toBe("Aprovação em lote desfeita pelo síndico");
   });
+
+  it("exibe o aviso enviado pelo WhatsApp com quem recebeu", () => {
+    const evento = mapearRegistro({
+      ...base,
+      tipo: "aviso_enviado",
+      responsavel: "zelador",
+      nota: "Enviado pelo WhatsApp para João (zelador)",
+    });
+
+    expect(evento.autor).toBe("Sistema");
+    expect(evento.acao).toBe("Aviso enviado para Zelador");
+    expect(evento.motivo).toBe("Enviado pelo WhatsApp para João (zelador)");
+  });
+
+  it("exibe o aviso que não saiu pelo WhatsApp", () => {
+    const evento = mapearRegistro({
+      ...base,
+      tipo: "aviso_falhou",
+      responsavel: "portaria",
+      nota: "Não foi possível avisar Maria (portaria) pelo WhatsApp",
+    });
+
+    expect(evento.acao).toBe("Aviso não enviado para Portaria");
+    expect(evento.motivo).toBe("Não foi possível avisar Maria (portaria) pelo WhatsApp");
+  });
+
+  it("exibe o aviso mesmo sem o responsável", () => {
+    expect(mapearRegistro({ ...base, tipo: "aviso_enviado" }).acao).toBe("Aviso enviado");
+    expect(mapearRegistro({ ...base, tipo: "aviso_falhou" }).acao).toBe("Aviso não enviado");
+  });
 });

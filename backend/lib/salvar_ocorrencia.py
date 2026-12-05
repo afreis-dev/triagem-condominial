@@ -3,6 +3,7 @@ import re
 from .classificar import aplicarTravaDeRisco, classificar
 from .conexao import conectar
 from .dominio import ORIGENS, PRIORIDADES, inteiro, texto
+from .notificacoes import avisar_urgencia
 from .registrar_decisao import registrar_decisao
 
 ORIGENS_FORMULARIO = ("morador", "proprietario", "funcionario")
@@ -97,7 +98,7 @@ def _classificar(descricao, condominio_id=None, conexao=None):
         }
     except Exception:
         return None
-    
+
 
 
 def _sem_classificacao(descricao, condominio_id=None):
@@ -164,8 +165,10 @@ def _salvar(conexao, erros, valores, confirmar):
     try:
         _guardar_e_registrar(conexao, ocorrencia_id, origem, classificacao)
     except Exception:
-        _guardar_e_registrar(conexao, ocorrencia_id, origem, _sem_classificacao(descricao, condominio_id))
-        
+        classificacao = _sem_classificacao(descricao, condominio_id)
+        _guardar_e_registrar(conexao, ocorrencia_id, origem, classificacao)
+    if classificacao["prioridade"] == "urgente":
+        avisar_urgencia(conexao, ocorrencia_id)
     if confirmar:
         conexao.commit()
     return {"ok": True, "ocorrenciaId": ocorrencia_id, "protocolo": protocolo}
