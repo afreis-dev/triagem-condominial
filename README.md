@@ -117,9 +117,45 @@ docker compose -f docker-compose.yml -f docker-compose.evolution.yml logs -f evo
 
 Acesse `http://localhost:8081/manager`, informe a chave de API e crie uma instância usando **um número exclusivo do projeto**. Conecte o WhatsApp desse número pelo QR Code exibido no gerenciador. Após reiniciar o Docker ou o computador, use novamente o comando `up -d evolution-api` e confira a conexão no gerenciador; se a sessão tiver sido desconectada, gere outro QR Code. Os dados da Evolution ficam em volumes próprios e sobrevivem a `docker compose down` sem `-v`.
 
-Para a integração com o FastAPI rodando no computador, a Evolution pode alcançá-lo em `http://host.docker.internal:8000` (inicie o Uvicorn com `--host 0.0.0.0`). A Evolution não publica Redis nem seu PostgreSQL no host. Para parar somente os serviços novos, execute `docker compose -f docker-compose.yml -f docker-compose.evolution.yml stop evolution-api evolution-redis evolution-postgres`.
+Para a integração com o FastAPI rodando no computador, a Evolution pode alcançá-lo em `http://host.docker.internal:8000` (inicie o Uvicorn com `--host 0.0.0.0`). O Redis e o PostgreSQL da Evolution não publicam portas no host. Para parar somente os serviços novos, execute `docker compose -f docker-compose.yml -f docker-compose.evolution.yml stop evolution-api evolution-redis evolution-postgres`.
 
 O webhook da SQU-118 exige `WHATSAPP_WEBHOOK_SECRET` no `.env`. Na configuração do webhook **da instância** na Evolution, use a URL `http://host.docker.internal:8000/integracoes/whatsapp/webhook`, ative apenas `MESSAGES_UPSERT` e envie o mesmo segredo no cabeçalho `X-Webhook-Secret`. Webhooks sem esse cabeçalho são rejeitados. Após aplicar a migration da SQU-119, mensagens válidas são gravadas como pendentes; reentregas da mesma mensagem não criam outro registro.
+
+Para o envio pelo backend, configure também `EVOLUTION_API_URL` (ex.: `http://localhost:8081`), `EVOLUTION_INSTANCE` (nome exato criado no manager) e `EVOLUTION_TIMEOUT` (segundos) no `.env` da raiz. A chave é a mesma `EVOLUTION_API_KEY` usada no Docker. Os valores fictícios do `.env.example` devem ser substituídos no `.env` local.
+
+#### Validar o fluxo real (H20)
+
+Execute os comandos abaixo em PowerShell, na raiz do projeto. Use apenas o número de WhatsApp do projeto e outro número de teste autorizado.
+
+1. Inicie os serviços com o comando `docker compose -f docker-compose.yml -f docker-compose.evolution.yml up -d evolution-api` e aplique as migrations com `.\.venv\Scripts\python.exe -m alembic upgrade head`. Em outro terminal, inicie o FastAPI com `.\.venv\Scripts\python.exe -m uvicorn main:app --app-dir backend --host 0.0.0.0 --port 8000`. Confirme no manager que a instância está conectada e que o webhook usa a URL, o evento e o cabeçalho descritos acima.
+2. Envie uma mensagem de texto **do número de teste para o número do projeto**. O terminal do FastAPI deve registrar `POST /integracoes/whatsapp/webhook` com HTTP 200. Consulte as últimas mensagens com o comando abaixo; a nova linha deve ter status `pendente`.
+
+   ```powershell
+   .\.venv\Scripts\python.exe -c "import sys; sys.path.insert(0,'backend'); from lib.conexao import conectar; c=conectar(); q=c.cursor(); q.execute('SELECT instancia,mensagem_id,whatsapp_id,texto,status FROM mensagens_whatsapp ORDER BY id DESC LIMIT 5'); print(q.fetchall()); c.close()"
+   ```
+
+3. Reenvie o mesmo evento ao webhook. Use `instancia`, `mensagem_id`, `whatsapp_id` e `texto` da linha consultada acima para substituir `INSTANCIA`, `ID_DA_MENSAGEM`, `NUMERO` e `TEXTO_ORIGINAL`. Carregue o segredo do `.env` na variável `$segredo`, sem digitá-lo no histórico do terminal:
+
+   ```powershell
+   $segredo = .\.venv\Scripts\python.exe -c "from dotenv import dotenv_values; print(dotenv_values('.env')['WHATSAPP_WEBHOOK_SECRET'])"
+   $evento = @{event='messages.upsert'; instance='INSTANCIA'; data=@{key=@{id='ID_DA_MENSAGEM'; remoteJid='NUMERO@s.whatsapp.net'; fromMe=$false}; message=@{conversation='TEXTO_ORIGINAL'}}} | ConvertTo-Json -Depth 5 -Compress; Invoke-RestMethod -Uri 'http://127.0.0.1:8000/integracoes/whatsapp/webhook' -Method Post -ContentType 'application/json' -Headers @{'X-Webhook-Secret'=$segredo} -Body $evento
+   ```
+
+   A resposta deve conter `ok: true` e `nova: false`. Confirme que continua existindo uma única linha para essa combinação:
+
+   ```powershell
+   .\.venv\Scripts\python.exe -c "import sys; sys.path.insert(0,'backend'); from lib.conexao import conectar; c=conectar(); q=c.cursor(); q.execute('SELECT count(*) FROM mensagens_whatsapp WHERE instancia=%s AND mensagem_id=%s',('INSTANCIA','ID_DA_MENSAGEM')); print(q.fetchone()[0]); c.close()"
+   ```
+4. Para solicitar uma resposta **pelo código do backend**, substitua `NUMERO_DE_TESTE` pelo número completo com DDI e DDD, apenas dígitos, e execute:
+
+   ```powershell
+   .\.venv\Scripts\python.exe -c "import sys; from dotenv import load_dotenv; load_dotenv('.env'); sys.path.insert(0,'backend'); from lib.whatsapp import enviar_mensagem_whatsapp; print(enviar_mensagem_whatsapp({'destinatario':'NUMERO_DE_TESTE','texto':'Teste H20: resposta do backend'}))"
+   ```
+
+   `status: aceita_pelo_provedor` com `mensagemId` confirma somente que a Evolution aceitou o envio. Confirme no aparelho destinatário que a mensagem chegou; o retorno da função não comprova entrega ou leitura.
+5. Para diagnosticar falhas, confira o terminal do FastAPI e execute `docker compose -f docker-compose.yml -f docker-compose.evolution.yml logs --tail 50 evolution-api`. Uma falha de comunicação ou erro HTTP no envio retorna `ok: false` sem expor a chave; confirme o estado da instância no manager antes de repetir. O formulário web do condomínio deve continuar funcionando; ele não depende do WhatsApp para criar ocorrências.
+
+Ao registrar evidências no Linear ou no PR, oculte números de telefone, IDs de mensagem e segredos.
 
 ### Aviso automático ao responsável (H23)
 
