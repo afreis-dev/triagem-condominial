@@ -3,8 +3,6 @@ import os
 import time
 from contextlib import closing
 
-import psycopg2
-
 from lib.conexao import conectar
 from lib.notificacoes import enviar_proxima
 
@@ -29,8 +27,8 @@ def main():
     while True:
         try:
             enviar_pendentes()
-        except psycopg2.Error as erro:
-            logging.warning("falha no banco, nova tentativa em %s segundos: %s", INTERVALO, erro)
+        except Exception:
+            logging.exception("falha no envio dos avisos, nova tentativa em %s segundos", INTERVALO)
         time.sleep(INTERVALO)
 
 
