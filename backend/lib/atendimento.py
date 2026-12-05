@@ -11,7 +11,7 @@ except ImportError:
 
 
 def atender(mensagem, conexao=None, enviar=None):
-    """Conduz a conversa do morador: carrega o estado, processa, salva e envia as respostas."""
+    """Conduz a conversa: grava chamado e conversa na mesma transação e só envia depois do commit."""
     proprio = conexao is None
     if proprio:
         conexao = conectar()
@@ -26,16 +26,14 @@ def atender(mensagem, conexao=None, enviar=None):
             resolver_condominio=lambda referencia: resolver_condominio(referencia, conexao),
         )
         salvar_conversa(instancia, whatsapp_id, resultado["conversa"], conexao)
-        if enviar is not None:
-            for resposta in resultado["respostas"]:
-                enviar({"destinatario": whatsapp_id, "texto": resposta["texto"]})
-        if proprio:
-            conexao.commit()
-        return resultado
+        conexao.commit()
     except Exception:
-        if proprio:
-            conexao.rollback()
+        conexao.rollback()
         raise
     finally:
         if proprio:
             conexao.close()
+    if enviar is not None:
+        for resposta in resultado["respostas"]:
+            enviar({"destinatario": whatsapp_id, "texto": resposta["texto"]})
+    return resultado

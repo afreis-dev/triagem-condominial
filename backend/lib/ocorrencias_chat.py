@@ -57,7 +57,7 @@ def resolver_condominio(identificador, conexao=None):
 
 
 def criar_ocorrencia_por_chat(dados, conexao=None):
-    """Adapta os dados do WhatsApp e reusa salvar_ocorrencia para abrir o chamado."""
+    """Abre o chamado reusando salvar_ocorrencia; não confirma, quem chama fecha a transação."""
     celular = _telefone_do_whatsapp(dados.get("whatsappId"))
     if celular is None:
         return {"ok": False, "erros": {"celular": ERRO_SEM_TELEFONE}}
@@ -69,4 +69,4 @@ def criar_ocorrencia_por_chat(dados, conexao=None):
         "celular": celular,
         "nome": dados.get("nome"),
     }
-    return salvar_ocorrencia(ocorrencia, conexao=conexao, confirmar=True)
+    return salvar_ocorrencia(ocorrencia, conexao=conexao, confirmar=False)

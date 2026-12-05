@@ -21,11 +21,15 @@ def sem_banco(monkeypatch):
 
 
 class _ConexaoFake:
+    def __init__(self):
+        self.commits = 0
+        self.rollbacks = 0
+
     def commit(self):
-        pass
+        self.commits += 1
 
     def rollback(self):
-        pass
+        self.rollbacks += 1
 
     def close(self):
         pass
@@ -62,3 +66,25 @@ def test_conclui_a_conversa_e_abre_o_chamado(monkeypatch):
     assert resultado["acao"] == "chamado_aberto"
     assert abertas and abertas[0]["condominioId"] == 1
     assert any("TS-000777" in d["texto"] for d in enviadas)
+
+
+def test_envia_so_depois_do_commit():
+    conexao = _ConexaoFake()
+    momentos = []
+    atender(_msg("tá vazando água", "m1"), conexao, enviar=lambda d: momentos.append(conexao.commits))
+    assert conexao.commits == 1
+    assert momentos == [1]
+
+
+def test_falha_ao_salvar_conversa_faz_rollback_e_nao_envia(monkeypatch):
+    def explode(instancia, whatsapp_id, estado, conexao):
+        raise RuntimeError("falha no banco")
+
+    monkeypatch.setattr(atendimento, "salvar_conversa", explode)
+    conexao = _ConexaoFake()
+    enviadas = []
+    with pytest.raises(RuntimeError):
+        atender(_msg("tá vazando água", "m1"), conexao, enviar=enviadas.append)
+    assert conexao.commits == 0
+    assert conexao.rollbacks == 1
+    assert enviadas == []

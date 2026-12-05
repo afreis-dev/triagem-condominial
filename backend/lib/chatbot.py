@@ -21,6 +21,7 @@ TELEFONES_EMERGENCIA = (
 )
 PERGUNTAR_CONDOMINIO = "Qual é o código do seu condomínio? Ele está no comunicado do síndico."
 CONDOMINIO_NAO_ENCONTRADO = "Não encontrei esse condomínio. Confere o código e me envia de novo."
+OFERECER_NOVO = "Seu chamado anterior já foi registrado. Se precisar abrir outro, me conte o que está acontecendo."
 ENVIAR_ASSIM = ("1", "enviar assim", "enviar", "sim")
 EXPLICAR = ("2", "explicar melhor", "explicar")
 
@@ -106,7 +107,15 @@ def processar_mensagem(mensagem, estado=None, abrir_chamado=None, resolver_condo
 
     nome = estado.get("nome", INICIO)
 
-    if nome in (INICIO, CONCLUIDO):
+    if nome == CONCLUIDO:
+        estado = {
+            "nome": INICIO,
+            "condominio_id": estado.get("condominio_id"),
+            "ultima_mensagem_id": mensagem_id,
+        }
+        return _resposta(estado, "oferecer_novo", [_texto(OFERECER_NOVO)])
+
+    if nome == INICIO:
         condominio_id = estado.get("condominio_id")
         if condominio_id is None and resolver_condominio is not None:
             condominio_id = resolver_condominio(mensagem.get("instancia"))

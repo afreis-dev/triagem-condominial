@@ -117,6 +117,28 @@ def test_codigo_invalido_pede_de_novo_sem_sair_do_estado():
     assert segunda["estado"] == "aguardando_condominio"
 
 
+def test_depois_de_concluir_agradecimento_nao_abre_outro_chamado():
+    abertas = []
+    primeira = processar_mensagem(_msg("tem cheiro de gás no bloco B", "m1"), abrir_chamado=_abrir_fake(abertas))
+    assert primeira["estado"] == "concluido"
+    segunda = processar_mensagem(_msg("obrigado! o gás já parou", "m2"), primeira["conversa"], abrir_chamado=_abrir_fake(abertas))
+    assert segunda["acao"] == "oferecer_novo"
+    assert segunda["estado"] == "inicio"
+    assert len(abertas) == 1
+
+
+def test_depois_de_concluir_nova_descricao_recomeca_o_fluxo():
+    abertas = []
+    primeira = processar_mensagem(_msg("lâmpada queimada no hall", "m1"))
+    segunda = processar_mensagem(_msg("1", "m2"), primeira["conversa"], abrir_chamado=_abrir_fake(abertas))
+    assert segunda["estado"] == "concluido"
+    terceira = processar_mensagem(_msg("obrigado", "m3"), segunda["conversa"])
+    assert terceira["acao"] == "oferecer_novo"
+    quarta = processar_mensagem(_msg("tá vazando água", "m4"), terceira["conversa"], abrir_chamado=_abrir_fake(abertas))
+    assert quarta["acao"] == "perguntar_local"
+    assert len(abertas) == 1
+
+
 def test_mensagem_duplicada_nao_avanca_a_conversa():
     abertas = []
     primeira = processar_mensagem(_msg("lâmpada queimada no hall", "m1"))
