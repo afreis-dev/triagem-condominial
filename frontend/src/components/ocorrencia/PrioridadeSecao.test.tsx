@@ -73,3 +73,29 @@ it("leva para o motivo que faltou e só avisa a tela depois de confirmar", async
   fireEvent.click(screen.getByRole("button", { name: "Confirmar prioridade" }));
   await waitFor(() => expect(aoConfirmar).toHaveBeenCalledOnce());
 });
+
+it("depois de confirmar, só deixa confirmar de novo se escolher outra prioridade", async () => {
+  const fetchApi = abrir();
+  fireEvent.click(screen.getByRole("button", { name: "Confirmar urgente" }));
+  const confirmada = await screen.findByRole("button", { name: "Prioridade confirmada" });
+  expect(confirmada).toBeDisabled();
+  fireEvent.click(confirmada);
+  expect(fetchApi).toHaveBeenCalledOnce();
+
+  fireEvent.click(screen.getByRole("radio", { name: "Alta" }));
+  expect(screen.getByRole("button", { name: "Confirmar prioridade" })).toBeEnabled();
+});
+
+it("depois de mudar a prioridade, esconde o motivo e não deixa mandar de novo", async () => {
+  const fetchApi = abrir();
+  fireEvent.click(screen.getByRole("radio", { name: "Normal" }));
+  fireEvent.change(screen.getByRole("textbox", { name: /Motivo da mudança/ }), {
+    target: { value: "Vistoria concluída" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Confirmar prioridade" }));
+
+  expect(await screen.findByRole("button", { name: "Prioridade confirmada" })).toBeDisabled();
+  expect(screen.queryByRole("textbox", { name: /Motivo da mudança/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Cancelar" })).toBeNull();
+  expect(fetchApi).toHaveBeenCalledOnce();
+});

@@ -46,6 +46,8 @@ export function PrioridadeSecao({ ocorrencia, demonstracao, naBarra = false, aoC
   const [tentou, setTentou] = useState(false);
   const api = usePrioridadeApi(String(ocorrencia.id));
   const [mostrarSugerir, setMostrarSugerir] = useState(false);
+  const [confirmada, setConfirmada] = useState<Prioridade>();
+  const jaConfirmada = confirmada === escolhida;
   const requerMotivo = exigeMotivoPrioridade(ocorrencia, escolhida);
   const alerta = alertaDeRisco(ocorrencia, escolhida);
   const erro = tentou && requerMotivo ? validarMudancaPrioridade(motivo) : undefined;
@@ -59,7 +61,7 @@ export function PrioridadeSecao({ ocorrencia, demonstracao, naBarra = false, aoC
   }
 
   async function salvar() {
-    if (bloqueado) return;
+    if (bloqueado || jaConfirmada) return;
     setTentou(true);
     if (requerMotivo && validarMudancaPrioridade(motivo)) {
       document.getElementById("motivo-mudanca")?.focus();
@@ -78,6 +80,7 @@ export function PrioridadeSecao({ ocorrencia, demonstracao, naBarra = false, aoC
       return;
     }
     toast.success(requerMotivo ? "Prioridade alterada" : "Prioridade confirmada");
+    setConfirmada(escolhida);
     setMotivo("");
     setTentou(false);
     aoConfirmar?.();
@@ -111,7 +114,7 @@ export function PrioridadeSecao({ ocorrencia, demonstracao, naBarra = false, aoC
             </button>
           ))}
         </div>
-        {requerMotivo && !concluida && (
+        {requerMotivo && !concluida && !jaConfirmada && (
           <div className="mt-4 grid gap-3">
             {alerta && (
               <Alert variant="destructive" className="border-urgente/40 bg-urgente-soft text-urgente">
@@ -142,14 +145,18 @@ export function PrioridadeSecao({ ocorrencia, demonstracao, naBarra = false, aoC
         )}
         {!concluida && (
           <div className="mt-4 flex gap-2 empty:hidden">
-            {requerMotivo && escolhida !== ocorrencia.prioridadeSugerida && (
+            {requerMotivo && escolhida !== ocorrencia.prioridadeSugerida && !jaConfirmada && (
               <Button disabled={bloqueado} variant="outline" className="flex-1 sm:flex-none" onClick={cancelar}>
                 Cancelar
               </Button>
             )}
             <NoPolegar ativo={naBarra}>
-              <Button disabled={bloqueado} className="flex-1 sm:flex-none" onClick={() => void salvar()}>
-                {api.isPending ? "Confirmando…" : escolhida === "urgente" ? "Confirmar urgente" : "Confirmar prioridade"}
+              <Button disabled={bloqueado || jaConfirmada} className="flex-1 sm:flex-none" onClick={() => void salvar()}>
+                {api.isPending
+                  ? "Confirmando…"
+                  : jaConfirmada
+                    ? "Prioridade confirmada"
+                    : escolhida === "urgente" ? "Confirmar urgente" : "Confirmar prioridade"}
               </Button>
             </NoPolegar>
           </div>
