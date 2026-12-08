@@ -2,12 +2,12 @@ try:
     from .conexao import conectar
     from .chatbot import processar_mensagem
     from .conversas import carregar_conversa, salvar_conversa
-    from .ocorrencias_chat import criar_ocorrencia_por_chat, resolver_condominio
+    from .ocorrencias_chat import criar_ocorrencia_por_chat, buscar_condominio
 except ImportError:
     from conexao import conectar
     from chatbot import processar_mensagem
     from conversas import carregar_conversa, salvar_conversa
-    from ocorrencias_chat import criar_ocorrencia_por_chat, resolver_condominio
+    from ocorrencias_chat import criar_ocorrencia_por_chat, buscar_condominio
 
 
 def atender(mensagem, conexao=None, enviar=None):
@@ -23,7 +23,7 @@ def atender(mensagem, conexao=None, enviar=None):
             mensagem,
             estado,
             abrir_chamado=lambda dados: criar_ocorrencia_por_chat(dados, conexao),
-            resolver_condominio=lambda referencia: resolver_condominio(referencia, conexao),
+            buscar_condominio=lambda referencia: buscar_condominio(referencia, conexao),
         )
         salvar_conversa(instancia, whatsapp_id, resultado["conversa"], conexao)
         conexao.commit()
