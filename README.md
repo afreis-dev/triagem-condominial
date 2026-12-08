@@ -103,6 +103,16 @@ task db-test
 
 Consulte o [Guia do banco de dados](./docs/banco-de-dados/README.md) para obter as instruções completas, a lista de comandos e a documentação da modelagem.
 
+### Aviso automático ao responsável (H23)
+
+Com a Evolution conectada e as migrations aplicadas, deixe rodando em outro terminal, na raiz do projeto:
+
+```bash
+python backend/enviar_notificacoes.py
+```
+
+O processo usa as mesmas variáveis `EVOLUTION_*` do envio e manda pelo WhatsApp os avisos das ocorrências que o síndico delegou ou aprovou em lote. Sem ele rodando, os avisos ficam pendentes e nada sai. Antes de ligar, confira os celulares da tabela `responsaveis`: os números dos dados de exemplo podem ser de pessoas reais.
+
 ### Evolution API local (H20)
 
 No `.env` da raiz, defina `EVOLUTION_DB_PASSWORD` (alfanumérica) e `EVOLUTION_API_KEY` com valores próprios. O arquivo `.env` é ignorado pelo Git. A porta padrão da Evolution é `8081` para não conflitar com o frontend em `8080`.
@@ -118,16 +128,6 @@ Acesse `http://localhost:8081/manager`, informe a chave de API e crie uma instâ
 Para a integração com o FastAPI rodando no computador, a Evolution pode alcançá-lo em `http://host.docker.internal:8000` (inicie o Uvicorn com `--host 0.0.0.0`). A Evolution não publica Redis nem seu PostgreSQL no host. Para parar somente os serviços novos, execute `docker compose -f docker-compose.yml -f docker-compose.evolution.yml stop evolution-api evolution-redis evolution-postgres`.
 
 O webhook da SQU-118 exige `WHATSAPP_WEBHOOK_SECRET` no `.env`. Na configuração do webhook **da instância** na Evolution, use a URL `http://host.docker.internal:8000/integracoes/whatsapp/webhook`, ative apenas `MESSAGES_UPSERT` e envie o mesmo segredo no cabeçalho `X-Webhook-Secret`. Webhooks sem esse cabeçalho são rejeitados. Após aplicar a migration da SQU-119, mensagens válidas são gravadas como pendentes; reentregas da mesma mensagem não criam outro registro.
-
-### Aviso automático ao responsável (H23)
-
-Com a Evolution conectada e as migrations aplicadas, deixe rodando em outro terminal, na raiz do projeto:
-
-```bash
-python backend/enviar_notificacoes.py
-```
-
-O processo usa as mesmas variáveis `EVOLUTION_*` do envio e manda pelo WhatsApp os avisos das ocorrências que o síndico delegou ou aprovou em lote. Sem ele rodando, os avisos ficam pendentes e nada sai. Antes de ligar, confira os celulares da tabela `responsaveis`: os números dos dados de exemplo podem ser de pessoas reais.
 
 ## Da tarefa ao pull request
 
