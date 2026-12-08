@@ -334,6 +334,38 @@ As duas rotas exigem `Authorization: Bearer <token>`. Devolvem 401 se a sessão
 for inválida ou ausente e 404 se o ID não estiver na carteira do síndico.
 O PATCH devolve 409 para ocorrência concluída e 422 para dados inválidos.
 
+## Celular do aviso ao delegar (H23)
+
+Python: `backend/lib/celular_responsavel.py` → `confirmar_celular(cursor, condominio_id, papel, informado)`. História H23 (SQU-125).
+
+`GET /ocorrencias/{id}/responsaveis` traz o celular cadastrado de cada responsável, para o campo do delegar abrir preenchido. Responsável sem celular vem com `null`:
+
+```json
+{
+  "responsaveis": ["portaria", "zelador"],
+  "responsavelSugerido": "zelador",
+  "celulares": { "portaria": null, "zelador": "(19) 90000-0001" }
+}
+```
+
+`POST /ocorrencias/{id}/acoes` com `"acao": "delegar"` recebe o celular que vai receber o aviso:
+
+```json
+{ "acao": "delegar", "responsavel": "zelador", "celular": "(19) 90000-0001", "nota": "" }
+```
+
+- O celular é obrigatório ao delegar. Sem o campo `celular`, ou com `null`, vale o celular cadastrado do responsável.
+- A regra é a do formulário: o servidor tira espaço, parênteses e hífen, e precisam sobrar 10 ou 11 dígitos.
+- Número diferente do cadastrado fica salvo no responsável no formato `(19) 90000-0001`, na mesma transação da decisão. O próximo delegar já abre com ele, e o próximo aviso vai para ele, com a apresentação de novo.
+- Agendar e "eu mesmo cuido" ignoram o campo.
+
+| Quando | Status | Mensagem |
+|---|---|---|
+| celular vazio, ou sem celular no pedido e no cadastro | 422 | Informe o celular |
+| celular sem 10 ou 11 dígitos | 422 | Celular deve ter 10 ou 11 dígitos |
+
+Com erro, nada é gravado: nem a decisão, nem o aviso, nem o número novo.
+
 ## buscarDecisoes(ocorrenciaId)
 
 Python: `backend/lib/registrar_decisao.py` → `buscar_decisoes(ocorrencia_id, conn)`.
