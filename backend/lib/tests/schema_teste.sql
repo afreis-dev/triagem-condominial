@@ -62,3 +62,26 @@ $$ LANGUAGE plpgsql;
 CREATE TRIGGER registros_decisao_imutavel
     BEFORE UPDATE OR DELETE ON registros_decisao
     FOR EACH ROW EXECUTE FUNCTION recusar_alteracao_registro();
+
+CREATE TABLE responsaveis (
+    id SERIAL PRIMARY KEY,
+    condominio_id INTEGER NOT NULL REFERENCES condominios (id),
+    papel TEXT NOT NULL,
+    nome TEXT NOT NULL,
+    celular TEXT,
+    celular_apresentado TEXT,
+    UNIQUE (condominio_id, papel)
+);
+
+CREATE TABLE notificacoes (
+    id SERIAL PRIMARY KEY,
+    tipo TEXT NOT NULL,
+    ocorrencia_id INTEGER NOT NULL REFERENCES ocorrencias (id),
+    registro_id INTEGER NOT NULL UNIQUE REFERENCES registros_decisao (id),
+    responsavel_id INTEGER REFERENCES responsaveis (id),
+    status TEXT NOT NULL DEFAULT 'pendente',
+    tentativas INTEGER NOT NULL DEFAULT 0,
+    ultimo_erro TEXT,
+    criada_em TIMESTAMPTZ NOT NULL DEFAULT now(),
+    enviar_apos TIMESTAMPTZ NOT NULL DEFAULT now()
+);
