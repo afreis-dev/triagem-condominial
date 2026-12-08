@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ListChecks } from "lucide-react";
 import { toast } from "sonner";
-import { NoPolegar } from "@/components/BarraPolegar";
+import { IconeAprovar } from "@/components/identidade";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -20,6 +19,7 @@ import {
   responsavelDoLote,
 } from "@/lib/aprovacao-lote-api";
 import { chaveFila } from "@/lib/fila-api";
+import { AcaoDaFaixa } from "./AcaoDaFaixa";
 import { PriorityBadge } from "./PriorityBadge";
 
 const DEZ_SEGUNDOS = 10_000;
@@ -30,7 +30,7 @@ interface LoteAprovado {
   expiraEm: number;
 }
 
-export function AprovacaoLote() {
+export function AprovacaoLote({ pendentes }: { pendentes?: number | undefined }) {
   const [aberto, setAberto] = useState(false);
   const [desmarcados, setDesmarcados] = useState<number[]>([]);
   const [lotes, setLotes] = useState<LoteAprovado[]>([]);
@@ -81,11 +81,15 @@ export function AprovacaoLote() {
   return (
     <>
       <Dialog open={aberto} onOpenChange={alternarDialog}>
-        <NoPolegar>
-          <DialogTrigger asChild>
-            <Button variant="outline"><ListChecks aria-hidden="true" /> Aprovação em lote</Button>
-          </DialogTrigger>
-        </NoPolegar>
+        <DialogTrigger asChild>
+          <AcaoDaFaixa
+            destaque
+            icone={<IconeAprovar />}
+            rotulo="Aprovar"
+            contador={pendentes}
+            aria-label={pendentes ? `Aprovar, ${pendentes} ${pendentes === 1 ? "sugestão pronta" : "sugestões prontas"}` : undefined}
+          />
+        </DialogTrigger>
         <DialogContent className="flex max-h-[90dvh] max-w-xl flex-col max-md:bottom-0 max-md:top-auto max-md:translate-y-0 max-md:rounded-t-xl max-md:p-4">
           <DialogHeader className="max-md:pr-8 max-md:text-left">
             <DialogTitle>Aprovação em lote</DialogTitle>
@@ -156,7 +160,7 @@ export function AprovacaoLote() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      <div className="fixed bottom-4 right-4 z-30 flex max-w-[calc(100%-2rem)] flex-col gap-2 max-md:bottom-22">
+      <div className="fixed bottom-4 right-4 z-30 flex max-w-[calc(100%-2rem)] flex-col gap-2">
         {lotes.map((lote) => (
           <AvisoLote
             key={lote.ids.join(",")}

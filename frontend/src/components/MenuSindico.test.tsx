@@ -3,7 +3,6 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, expect, it, vi } from "vitest";
 import { sair } from "@/lib/auth";
 import { MenuSindico } from "./MenuSindico";
-import { SindicoContext } from "./sindico-context";
 
 const { navegar } = vi.hoisted(() => ({ navegar: vi.fn() }));
 vi.mock("@tanstack/react-router", async (importOriginal) => ({
@@ -18,17 +17,15 @@ afterEach(() => {
   navegar.mockReset();
 });
 
-it("mostra o nome do síndico e encerra a sessão pelo menu", async () => {
+it("encerra a sessão pelo botão da porta", async () => {
   vi.mocked(sair).mockResolvedValue();
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <SindicoContext.Provider value={{ id: 1, nome: "Síndica Ana", email: "ana@teste.com" }}>
-        <MenuSindico />
-      </SindicoContext.Provider>
+      <MenuSindico />
     </QueryClientProvider>,
   );
 
-  fireEvent.keyDown(screen.getByRole("button", { name: "Síndica Ana" }), { key: "ArrowDown" });
+  fireEvent.keyDown(screen.getByRole("button", { name: "Sair da conta" }), { key: "ArrowDown" });
   fireEvent.click(await screen.findByRole("menuitem", { name: "Sair" }));
 
   await waitFor(() => expect(sair).toHaveBeenCalledOnce());

@@ -9,11 +9,7 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/*
- * Design system: "Portaria" — a calm, paper-toned operations console.
- * Warm off-white surfaces, deep petrol-green ink, and a strict priority palette
- * (Urgente/Alta/Normal/Baixa) that always pairs color with full text.
- */
+/* Identidade da Triagem do Síndico: fundo de papel, verde #0E4A43 e cor só na prioridade, sempre com o nome escrito. */
 
 @theme inline {
   --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
@@ -47,6 +43,10 @@
   --color-ring: var(--ring);
   --color-ring-offset-background: var(--background);
   --color-surface: var(--surface);
+  --color-subtexto: var(--subtexto);
+  --color-linha: var(--linha);
+  --color-linha-verde: var(--linha-verde);
+  --color-trilho: var(--trilho);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
   --color-chart-3: var(--chart-3);
@@ -64,12 +64,16 @@
   /* Priority palette */
   --color-urgente: var(--prio-urgente);
   --color-urgente-soft: var(--prio-urgente-soft);
+  --color-urgente-texto: var(--prio-urgente-texto);
   --color-alta: var(--prio-alta);
   --color-alta-soft: var(--prio-alta-soft);
+  --color-alta-texto: var(--prio-alta-texto);
   --color-normal: var(--prio-normal);
   --color-normal-soft: var(--prio-normal-soft);
+  --color-normal-texto: var(--prio-normal-texto);
   --color-baixa: var(--prio-baixa);
   --color-baixa-soft: var(--prio-baixa-soft);
+  --color-baixa-texto: var(--prio-baixa-texto);
   --color-prio-foreground: var(--prio-foreground);
 
   --shadow-card: var(--shadow-card);
@@ -79,35 +83,43 @@
 
 :root {
   --radius: 0.75rem;
-  --background: oklch(0.972 0.007 85);
-  --surface: oklch(0.99 0.004 85);
-  --foreground: oklch(0.24 0.03 200);
-  --card: oklch(0.995 0.003 85);
-  --card-foreground: oklch(0.24 0.03 200);
-  --popover: oklch(0.995 0.003 85);
-  --popover-foreground: oklch(0.24 0.03 200);
-  --primary: oklch(0.36 0.065 190);
-  --primary-foreground: oklch(0.98 0.01 120);
-  --secondary: oklch(0.93 0.015 160);
-  --secondary-foreground: oklch(0.3 0.05 190);
-  --muted: oklch(0.945 0.008 85);
-  --muted-foreground: oklch(0.5 0.02 200);
-  --accent: oklch(0.925 0.02 165);
-  --accent-foreground: oklch(0.3 0.06 190);
-  --destructive: oklch(0.5 0.182 29.5);
-  --destructive-foreground: oklch(0.98 0.005 30);
-  --border: oklch(0.9 0.01 85);
-  --input: oklch(0.88 0.012 85);
-  --ring: oklch(0.5 0.07 190);
+  --background: #f6f4ef;
+  --surface: #fcfbf8;
+  --foreground: #1b2430;
+  --card: #ffffff;
+  --card-foreground: #1b2430;
+  --popover: #ffffff;
+  --popover-foreground: #1b2430;
+  --primary: #0e4a43;
+  --primary-foreground: #ffffff;
+  --secondary: #eef4f2;
+  --secondary-foreground: #0e4a43;
+  --muted: #f3f1ec;
+  --muted-foreground: #56636f;
+  --accent: #eef4f2;
+  --accent-foreground: #0e4a43;
+  --destructive: #a3241e;
+  --destructive-foreground: #ffffff;
+  --border: #e4e1da;
+  --input: #d7d3cb;
+  --ring: #0e4a43;
+  --subtexto: #3d4a57;
+  --linha: #efece6;
+  --linha-verde: #dce6e3;
+  --trilho: #ece9e3;
 
   --prio-urgente: oklch(0.5 0.182 29.5); /* #B42318 */
-  --prio-urgente-soft: oklch(0.955 0.025 24);
+  --prio-urgente-soft: #fbe4e2;
+  --prio-urgente-texto: #a3241e;
   --prio-alta: oklch(0.54 0.156 43); /* #B54708 */
-  --prio-alta-soft: oklch(0.962 0.04 70);
+  --prio-alta-soft: #fbebdd;
+  --prio-alta-texto: #9a4a12;
   --prio-normal: oklch(0.509 0.195 260.9); /* #175CD3 */
-  --prio-normal-soft: oklch(0.955 0.025 245);
+  --prio-normal-soft: #e3ecf6;
+  --prio-normal-texto: #2c5b8c;
   --prio-baixa: oklch(0.442 0.035 257.8); /* #475467 */
-  --prio-baixa-soft: oklch(0.945 0.007 258);
+  --prio-baixa-soft: #eceef1;
+  --prio-baixa-texto: #525c69;
   --prio-foreground: oklch(0.99 0 0);
 
   --shadow-card: 0 1px 0 oklch(0.24 0.03 200 / 4%), 0 1px 3px oklch(0.24 0.03 200 / 6%);
@@ -145,6 +157,12 @@
     font-feature-settings: "ss01", "tnum";
     -webkit-font-smoothing: antialiased;
   }
+}
+
+/* Padrão de fundo da identidade: só nas faixas do topo e nas telas vazias, nunca atrás da lista. */
+@utility padrao {
+  background-image: url("./assets/padrao.svg");
+  background-size: 480px 480px;
 }
 
 @utility scrollbar-none {

@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ClipboardPaste } from "lucide-react";
-import { NoPolegar } from "@/components/BarraPolegar";
+import { IconeInserir } from "@/components/identidade";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -17,6 +16,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { mascaraCelular } from "@/lib/chamado";
 import { buscarCondominiosDaCarteira, salvarMensagemColada } from "@/lib/colar-mensagem-api";
+import { AcaoDaFaixa } from "./AcaoDaFaixa";
 
 export function ColarMensagemDialog({
   aoSalvar,
@@ -67,14 +67,9 @@ export function ColarMensagemDialog({
       setErro("");
       setOpen(aberto);
     }}>
-      <NoPolegar>
-        <DialogTrigger asChild>
-          <Button className="h-10 shrink-0">
-            <ClipboardPaste />
-            Colar mensagem
-          </Button>
-        </DialogTrigger>
-      </NoPolegar>
+      <DialogTrigger asChild>
+        <AcaoDaFaixa icone={<IconeInserir />} rotulo="Inserir" />
+      </DialogTrigger>
       <DialogContent className="max-h-[calc(100dvh-2rem)] max-w-[calc(100%-2rem)] overflow-y-auto rounded-xl sm:max-w-lg">
         <form onSubmit={enviar} className="grid gap-4">
           <DialogHeader className="text-left">

@@ -75,9 +75,11 @@ it("Atualizar mostra a fonte das regras e coloca a ocorrência para revisão aci
   const urgente = (await screen.findByText("Cheiro de gás no corredor")).closest("a")!;
   const revisao = screen.getByText("Ocorrência para revisão").closest("a")!;
   expect(within(urgente).getByText("Classificado por regras")).toBeTruthy();
-  expect(within(revisao).getByText(/não classificada, revisar/)).toBeTruthy();
+  expect(within(revisao).getByText(/não classificada/i)).toBeTruthy();
   expect(within(revisao).queryByText("Normal")).toBeNull();
   expect(revisao.compareDocumentPosition(urgente) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  expect(screen.getByRole("tab", { name: "Nova 2" })).toBeTruthy();
+  expect(screen.getByRole("tab", { name: "Nova" }).getAttribute("aria-selected")).toBe("true");
+  expect(screen.getByText("2 ocorrências")).toBeTruthy();
+  expect(screen.getByText("1 urgente")).toBeTruthy();
   expect(fetchMock).toHaveBeenCalledTimes(2);
 });

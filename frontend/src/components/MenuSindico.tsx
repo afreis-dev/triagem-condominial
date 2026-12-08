@@ -1,20 +1,16 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { sair } from "@/lib/auth";
-import { Button } from "@/components/ui/button";
+import { IconePorta } from "@/components/identidade";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { useSindico } from "./sindico-context";
 
 export function MenuSindico() {
-  const nome = useSindico()?.nome ?? "Síndico";
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
@@ -31,14 +27,21 @@ export function MenuSindico() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" className="shrink-0 max-md:size-11 md:max-w-44">
-          <UserRound className="md:hidden" aria-hidden />
-          <span className="truncate max-md:sr-only">{nome}</span>
-        </Button>
+        <button
+          type="button"
+          aria-label="Sair da conta"
+          className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg border bg-card text-primary transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-accent"
+        >
+          <IconePorta className="size-[22px]" />
+        </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        <DropdownMenuLabel className="md:hidden">{nome}</DropdownMenuLabel>
-        <DropdownMenuItem onSelect={() => void encerrar()}>Sair</DropdownMenuItem>
+      <DropdownMenuContent align="end" className="min-w-0 rounded-lg p-1 shadow-[0_6px_18px_rgba(27,36,48,0.10)]">
+        <DropdownMenuItem
+          onSelect={() => void encerrar()}
+          className="cursor-pointer rounded-md px-[22px] py-3 text-[15px] font-semibold text-destructive focus:bg-urgente-soft focus:text-destructive"
+        >
+          Sair
+        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );

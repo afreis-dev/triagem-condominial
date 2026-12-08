@@ -1,5 +1,5 @@
 import { requisitarAutenticado } from "./auth";
-import type { Prioridade, Responsavel } from "./ocorrencias";
+import type { Ocorrencia, Prioridade, Responsavel } from "./ocorrencias";
 
 export interface OcorrenciaParaAprovacao {
   id: number;
@@ -31,6 +31,13 @@ export async function buscarParaAprovacao(signal: AbortSignal) {
   return dados.ocorrencias.filter(
     (o) => o.status === "nova" && ["alta", "normal", "baixa"].includes(o.prioridade),
   );
+}
+
+/** Conta na fila as ocorrências que a aprovação em lote vai listar: novas, classificadas, sem trava e não urgentes. */
+export function contarParaAprovacao(ocorrencias: Ocorrencia[]) {
+  return ocorrencias.filter(
+    (o) => o.status === "nova" && !o.semClassificacao && !o.travada && o.prioridade !== "urgente",
+  ).length;
 }
 
 async function enviarLote(rota: string, ids: number[], mensagem: string) {
