@@ -27,7 +27,7 @@ export function CampoCelular({ valor, erro, desabilitado, aoMudar }: {
         aria-invalid={Boolean(erro)}
         aria-describedby="celular-responsavel-dica"
         onChange={(e) => aoMudar(mascaraCelular(e.target.value))}
-        className={`mt-1.5 h-12 rounded-xl bg-card px-3.5 text-base md:text-base ${campoErro}`}
+        className={`mt-1.5 h-12 rounded-lg bg-surface px-3.5 text-base md:text-base ${campoErro}`}
       />
       <p id="celular-responsavel-dica" className="mt-1.5 text-[13px] text-muted-foreground">
         O aviso sai pelo WhatsApp assim que você confirmar.
