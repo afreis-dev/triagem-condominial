@@ -24,6 +24,7 @@ export async function buscarResponsaveis(id: string, signal: AbortSignal) {
   return z.object({
     responsaveis: z.array(z.string()),
     responsavelSugerido: z.string().nullable(),
+    celulares: z.record(z.string(), z.string().nullable()).optional(),
   }).parse(dados);
 }
 
@@ -33,6 +34,7 @@ export async function registrarAcao(
   nota: string,
   responsavel?: string,
   dataAgendada?: string,
+  celular?: string,
 ) {
   const dados = await requisitar(`/ocorrencias/${encodeURIComponent(id)}/acoes`, {
     method: "POST",
@@ -42,6 +44,7 @@ export async function registrarAcao(
       nota,
       responsavel: acao === "delegar" ? responsavel : undefined,
       dataAgendada: acao === "agendar" ? dataAgendada : undefined,
+      celular: acao === "delegar" ? celular : undefined,
     }),
   });
   // Uma resposta sem contato ainda indica que a decisão foi registrada.
