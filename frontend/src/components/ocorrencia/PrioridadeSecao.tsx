@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { cva } from "class-variance-authority";
-import { AlertTriangle, Gauge } from "lucide-react";
+import { AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
 import { NoPolegar } from "@/components/BarraPolegar";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -22,14 +22,14 @@ import { usePrioridadeApi } from "@/lib/fila-api";
 import { ErroCampo, Secao, campoErro } from "./Secao";
 
 const opcao = cva(
-  "relative flex h-12 flex-col items-center justify-center rounded-lg border text-sm font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60",
+  "relative flex h-12 flex-col items-center justify-center rounded-lg border text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60 data-[ativo=true]:border-2",
   {
     variants: {
       prioridade: {
-        urgente: "data-[ativo=true]:border-urgente data-[ativo=true]:bg-urgente-soft data-[ativo=true]:text-urgente",
-        alta: "data-[ativo=true]:border-alta data-[ativo=true]:bg-alta-soft data-[ativo=true]:text-alta",
-        normal: "data-[ativo=true]:border-normal data-[ativo=true]:bg-normal-soft data-[ativo=true]:text-normal",
-        baixa: "data-[ativo=true]:border-baixa data-[ativo=true]:bg-baixa-soft data-[ativo=true]:text-baixa",
+        urgente: "data-[ativo=true]:border-urgente data-[ativo=true]:bg-urgente-soft data-[ativo=true]:text-urgente-texto",
+        alta: "data-[ativo=true]:border-alta data-[ativo=true]:bg-alta-soft data-[ativo=true]:text-alta-texto",
+        normal: "data-[ativo=true]:border-normal data-[ativo=true]:bg-normal-soft data-[ativo=true]:text-normal-texto",
+        baixa: "data-[ativo=true]:border-baixa data-[ativo=true]:bg-baixa-soft data-[ativo=true]:text-baixa-texto",
       },
     },
   },
@@ -88,7 +88,7 @@ export function PrioridadeSecao({ ocorrencia, demonstracao, naBarra = false, aoC
 
   return (
     <>
-      <Secao titulo="Prioridade (sugerida pelo sistema)" icone={<Gauge className="size-4" />}>
+      <Secao titulo="Prioridade (sugerida pelo sistema)">
         <div role="radiogroup" aria-label="Prioridade" className="grid grid-cols-4 gap-2">
           {PRIORIDADES.map((p) => (
             <button
@@ -102,11 +102,11 @@ export function PrioridadeSecao({ ocorrencia, demonstracao, naBarra = false, aoC
                 setEscolhida(p.id);
                 setTentou(false);
               }}
-              className={opcao({ prioridade: p.id }) + " bg-surface text-muted-foreground hover:text-foreground"}
+              className={opcao({ prioridade: p.id }) + " border-input bg-card text-foreground data-[ativo=false]:hover:bg-accent/60"}
             >
               {p.label}
               {ocorrencia.prioridadeSugerida === p.id && (
-                <span className="text- font-medium uppercase tracking-wider opacity-80">Sugerida</span>
+                <span className="text-[10px] font-medium uppercase tracking-wider opacity-80">Sugerida</span>
               )}
             </button>
           ))}

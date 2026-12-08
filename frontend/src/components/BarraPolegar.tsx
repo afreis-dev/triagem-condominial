@@ -16,7 +16,7 @@ export function BarraPolegar({ children }: { children: ReactNode }) {
           ref={setBarra}
           role="group"
           aria-label="Ações"
-          className="contra-toque-duplo fixed inset-x-0 bottom-0 z-20 flex gap-2 border-t bg-surface px-4 py-3 empty:hidden *:h-auto *:min-h-12! *:min-w-0 *:flex-auto *:whitespace-normal *:px-2 *:py-1 *:leading-tight max-[359px]:[&_svg]:hidden"
+          className="contra-toque-duplo fixed inset-x-0 bottom-0 z-20 flex gap-2.5 border-t bg-card px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 empty:hidden *:h-auto *:min-h-13! *:min-w-0 *:flex-auto *:rounded-[14px]! *:whitespace-normal *:px-2 *:py-1 *:text-[15px]! *:leading-tight max-[359px]:[&_svg]:hidden"
         />
       )}
     </BarraContext.Provider>

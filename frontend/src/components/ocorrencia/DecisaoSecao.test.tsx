@@ -26,7 +26,7 @@ it("delegates to the suggested person and passes the saved contact", async () =>
   render(<DecisaoSecao idReal="42" aoRegistrar={aoRegistrar} />);
 
   fireEvent.click(screen.getByRole("radio", { name: "Delegar" }));
-  await waitFor(() => expect(screen.getByRole("combobox").textContent).toMatch(/zelador/i));
+  await waitFor(() => expect(screen.getByRole("radio", { name: "Zelador" }).getAttribute("aria-checked")).toBe("true"));
   fireEvent.click(screen.getByRole("button", { name: "Confirmar decisão" }));
 
   await waitFor(() => expect(aoRegistrar).toHaveBeenCalledExactlyOnceWith("delegar", contato));

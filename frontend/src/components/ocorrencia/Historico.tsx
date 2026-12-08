@@ -1,4 +1,3 @@
-import { History } from "lucide-react";
 import {
   formatarDataHora,
   historicoOrdenado,
@@ -23,13 +22,13 @@ export function Historico({
   const eventos = historicoOrdenado(ocorrencia);
 
   return (
-    <Secao titulo="Histórico" icone={<History className="size-4" />}>
+    <Secao titulo="Histórico">
       {carregando ? (
         <p role="status" className="text-sm text-muted-foreground">
           Carregando histórico…
         </p>
       ) : erro ? (
-        <div role="alert" className="grid gap-2">
+        <div role="alert" className="grid justify-items-start gap-2">
           <p className="text-sm text-muted-foreground">
             Não foi possível consultar o histórico.
           </p>
@@ -46,42 +45,31 @@ export function Historico({
           Nenhum registro no histórico.
         </p>
       ) : (
-        <ol className="relative ml-1.5 border-l pl-5">
+        <ol className="grid gap-3">
           {eventos.map((e, i) => {
             const { data, hora } = formatarDataHora(e.quando);
-            const ultimo = i === eventos.length - 1;
 
             return (
               <li
                 key={`${e.quando}-${i}`}
-                className="relative pb-5 last:pb-0"
+                className="border-l-2 border-linha pl-3 text-sm leading-normal last:border-primary"
               >
-                <span
-                  aria-hidden
-                  className={
-                    "absolute -left-[26.5px] top-1 size-3 rounded-full border-2 border-card " +
-                    (ultimo ? "bg-primary" : "bg-muted-foreground/40")
-                  }
-                />
-                <p className="font-mono text-[11px] text-muted-foreground">
+                <p className="font-mono text-xs text-muted-foreground">
                   <time dateTime={e.quando}>
                     {data} · {hora}
                   </time>{" "}
-                  ·{" "}
-                  <span className="font-sans font-medium text-foreground/80">
-                    {e.autor}
-                  </span>
+                  · <span className="font-sans">{e.autor}</span>
                 </p>
-                <p className="mt-0.5 text-sm font-semibold">
+                <p className="mt-0.5 font-medium">
                   {e.acao}
                 </p>
                 {e.motivo && (
-                  <p className="mt-0.5 text-sm text-muted-foreground">
+                  <p className="mt-0.5 text-subtexto">
                     {e.motivo}
                   </p>
                 )}
                 {e.rebaixouTravada && (
-                  <p className="mt-0.5 text-sm text-urgente">Prioridade travada rebaixada</p>
+                  <p className="mt-0.5 font-semibold text-urgente">Prioridade travada rebaixada</p>
                 )}
               </li>
             );

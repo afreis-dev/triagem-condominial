@@ -79,7 +79,7 @@ it("no celular deixa Concluir e Avisar pelo WhatsApp na barra do rodapé", () =>
   expect(within(screen.getByRole("banner")).queryByRole("button", { name: "Concluir" })).toBeNull();
 });
 
-it("mostra a origem da IA e três frases com os dados da classificação sugerida", () => {
+it("mostra a origem da IA e o porquê de cada sugestão da classificação", () => {
   abrirOcorrencia(null, {
     fonte: "ia",
     prioridade: "normal",
@@ -94,9 +94,9 @@ it("mostra a origem da IA e três frases com os dados da classificação sugerid
   expect(screen.getByText("Sugerido pelo sistema (IA)")).toBeTruthy();
   const frases = within(screen.getByRole("list")).getAllByRole("listitem");
   expect(frases.map((frase) => frase.textContent)).toEqual([
-    "A água escorrendo pela parede indica uma possível infiltração.",
-    "A classificação sugeriu prioridade Alta na categoria Manutenção.",
-    "A sugestão de responsável pelo atendimento é Zelador.",
+    "Alta porque a água escorrendo pela parede indica uma possível infiltração.",
+    "Manutenção porque o problema é no prédio ou em algum equipamento.",
+    "Zelador porque é quem está no prédio e cuida da manutenção.",
   ]);
 });
 
@@ -111,8 +111,9 @@ it("mostra a origem por regras e mantém a palavra de risco no detalhe", () => {
   expect(screen.getByText("Classificado por regras")).toBeTruthy();
   const frases = within(screen.getByRole("list")).getAllByRole("listitem");
   expect(frases.map((frase) => frase.textContent)).toEqual([
-    "A prioridade sugerida foi Urgente por causa da palavra de risco “gás”.",
+    "Urgente porque o relato fala em “gás”, que é palavra de risco.",
   ]);
+  expect(screen.getByText("Travada pela palavra de risco. Para baixar, é preciso dar o motivo.")).toBeTruthy();
 });
 
 it("oculta o botão quando o responsável não tem celular", () => {

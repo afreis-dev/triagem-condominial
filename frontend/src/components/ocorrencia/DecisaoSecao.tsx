@@ -1,17 +1,17 @@
 import { useEffect, useState } from "react";
 import { flushSync } from "react-dom";
 import { ptBR } from "date-fns/locale";
-import { CalendarDays, CalendarIcon, ListChecks, UserRound, Users } from "lucide-react";
+import { CalendarDays, CalendarIcon, UserRound, Users } from "lucide-react";
 import { toast } from "sonner";
 import { NoPolegar } from "@/components/BarraPolegar";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useIsMobile } from "@/hooks/use-mobile";
 import {
+  PAPEIS_RESPONSAVEL,
   aplicarDecisao,
   dataLocalISO,
   descreverDecisao,
@@ -133,7 +133,6 @@ export function DecisaoSecao({ ocorrencia, idReal, aoRegistrar, aoEscolher }: Pr
     <Secao
       id="decisao"
       titulo="O que você vai fazer"
-      icone={<ListChecks className="size-4" />}
       className="scroll-mb-24 scroll-mt-20"
     >
       {ocorrencia?.decisao && (
@@ -155,10 +154,10 @@ export function DecisaoSecao({ ocorrencia, idReal, aoRegistrar, aoEscolher }: Pr
               disabled={enviando}
               onClick={() => escolher(op.id)}
               className={cn(
-                "flex min-h-16 flex-col items-center justify-center gap-1 rounded-lg border px-1 py-2 text-center text-[13px] font-semibold leading-tight transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "flex min-h-16 flex-col items-center justify-center gap-1 rounded-lg px-1 py-2 text-center text-[13px] leading-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 ativo
-                  ? "border-primary bg-accent text-accent-foreground ring-1 ring-primary"
-                  : "bg-surface text-muted-foreground hover:text-foreground",
+                  ? "border-2 border-primary bg-accent font-semibold text-primary"
+                  : "border border-input bg-card font-medium text-foreground hover:bg-accent/60",
                 tentou && erros.tipo && "border-destructive",
               )}
             >
@@ -173,25 +172,38 @@ export function DecisaoSecao({ ocorrencia, idReal, aoRegistrar, aoEscolher }: Pr
       <div className="mt-4 grid gap-4">
         {tipo === "delegar" && (
           <div>
-            <Label htmlFor="responsavel" className={erros.responsavel ? "text-destructive" : undefined}>
+            <p id="rotulo-responsavel" className={cn("text-sm font-medium", erros.responsavel && "text-destructive")}>
               Delegar para <span className="text-destructive">*</span>
-            </Label>
-            <Select value={responsavel ?? ""} onValueChange={setResponsavel} disabled={enviando || !responsaveis?.length}>
-              <SelectTrigger
-                id="responsavel"
-                aria-invalid={Boolean(erros.responsavel)}
-                className={`mt-1.5 h-11 bg-card ${campoErro}`}
-              >
-                <SelectValue placeholder="Escolha o responsável" />
-              </SelectTrigger>
-              <SelectContent>
-                {responsaveis?.map((r) => (
-                  <SelectItem key={r} value={r}>
-                    {r}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            </p>
+            <div
+              role="radiogroup"
+              aria-labelledby="rotulo-responsavel"
+              aria-invalid={Boolean(erros.responsavel)}
+              className="mt-1.5 grid grid-cols-[repeat(auto-fit,minmax(7rem,1fr))] gap-2"
+            >
+              {responsaveis?.map((r) => {
+                const escolhido = responsavel === r;
+                return (
+                  <button
+                    key={r}
+                    type="button"
+                    role="radio"
+                    aria-checked={escolhido}
+                    disabled={enviando}
+                    onClick={() => setResponsavel(r)}
+                    className={cn(
+                      "h-11 rounded-lg px-2 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60",
+                      escolhido
+                        ? "border-2 border-primary bg-accent font-semibold text-primary"
+                        : "border border-input bg-card text-foreground hover:bg-accent/60",
+                      erros.responsavel && !escolhido && "border-destructive",
+                    )}
+                  >
+                    {PAPEIS_RESPONSAVEL.get(r) ?? r}
+                  </button>
+                );
+              })}
+            </div>
             {idReal && !responsaveis && !erroResponsaveis && (
               <p role="status">Carregando responsáveis…</p>
             )}

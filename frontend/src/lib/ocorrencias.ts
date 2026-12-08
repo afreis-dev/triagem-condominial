@@ -371,32 +371,54 @@ export function exigeMotivoPrioridade(o: Ocorrencia, nova: Prioridade): boolean 
   return nova !== o.prioridadeSugerida || Boolean(o.travada && nova !== "urgente");
 }
 
-/** Reasons shown in "Por que está aqui". */
-export function porQueEstaAqui(o: Ocorrencia): string[] {
-  if (o.fonte === "ia") {
-    const motivo = o.motivo.trim();
-    const prioridade = labelPrioridade(o.prioridadeSugerida);
-    const categoria = o.categoria && CATEGORIAS[o.categoria];
-    const responsavel = o.responsavelSugerido && PAPEIS_RESPONSAVEL.get(o.responsavelSugerido);
-    return [
-      /[.!?…]$/.test(motivo) ? motivo : `${motivo}.`,
-      categoria
-        ? `A classificação sugeriu prioridade ${prioridade} na categoria ${categoria}.`
-        : `A classificação sugeriu prioridade ${prioridade}.`,
-      responsavel
-        ? `A sugestão de responsável pelo atendimento é ${responsavel}.`
-        : "A classificação ficou sem sugestão de responsável.",
-    ];
-  }
+const PORQUE_CATEGORIA: Record<keyof typeof CATEGORIAS, string> = {
+  manutencao: "o problema é no prédio ou em algum equipamento",
+  seguranca_acesso: "envolve a segurança das pessoas ou o acesso ao prédio",
+  convivencia: "é uma questão de convivência entre moradores",
+  pedido_administrativo: "é um pedido que passa pela administração do condomínio",
+  duvida: "o relato é uma pergunta, não um problema a resolver",
+  nao_reconhecida: "o relato não se encaixou em nenhuma categoria",
+};
 
-  const palavra = o.palavraDeRisco ?? (o.travada ? palavraDeRisco(o) : null);
-  if (o.fonte === "regras" && o.travada && palavra) {
-    return [`A prioridade sugerida foi Urgente por causa da palavra de risco “${palavra}”.`];
+const PORQUE_RESPONSAVEL: Readonly<Record<string, string>> = {
+  zelador: "é quem está no prédio e cuida da manutenção",
+  portaria: "cuida da entrada e do acesso ao prédio",
+  sindico: "o caso precisa de uma decisão sua",
+};
+
+const PORQUE_PADRAO: Readonly<Record<string, string>> = {
+  "": "o sistema não informou o motivo",
+  "não classificada, revisar": "o sistema não informou o motivo",
+  "não reconhecida, revisar": "o relato não se encaixou em nenhuma regra e ficou na prioridade padrão",
+};
+
+export interface RazaoDaFila {
+  decisao: string;
+  motivo: string;
+}
+
+function comoContinuacao(texto: string): string {
+  const limpo = PORQUE_PADRAO[texto.trim().toLowerCase()] ?? texto.trim();
+  const inicio = /^\p{Lu}\p{Ll}*(?=[\s,.;:]|$)/u.test(limpo) ? limpo[0]!.toLowerCase() + limpo.slice(1) : limpo;
+  return /[.!?…]$/.test(inicio) ? inicio : `${inicio}.`;
+}
+
+/** Frases do "Por que está aqui": cada sugestão do sistema seguida do porquê. */
+export function porQueEstaAqui(o: Ocorrencia): RazaoDaFila[] {
+  if (o.semClassificacao) {
+    return [{ decisao: "Sem classificação", motivo: "o sistema não conseguiu classificar o relato, então ele precisa da sua leitura." }];
   }
-  const itens = [`Prioridade sugerida: ${labelPrioridade(o.prioridadeSugerida)}`];
-  if (palavra) itens.push(`Palavra de risco encontrada: "${palavra}"`);
-  itens.push(o.motivo);
-  return itens;
+  const palavra = o.palavraDeRisco ?? (o.travada ? palavraDeRisco(o) : null);
+  const razoes: RazaoDaFila[] = [{
+    decisao: labelPrioridade(o.prioridadeSugerida),
+    motivo: o.travada && palavra ? `o relato fala em “${palavra}”, que é palavra de risco.` : comoContinuacao(o.motivo),
+  }];
+  if (o.categoria) razoes.push({ decisao: CATEGORIAS[o.categoria], motivo: `${PORQUE_CATEGORIA[o.categoria]}.` });
+  const papel = o.responsavelSugerido ?? "";
+  const responsavel = PAPEIS_RESPONSAVEL.get(papel);
+  const porque = PORQUE_RESPONSAVEL[papel];
+  if (responsavel && porque) razoes.push({ decisao: responsavel, motivo: `${porque}.` });
+  return razoes;
 }
 
 export function validarMudancaPrioridade(motivo: string): string | undefined {
