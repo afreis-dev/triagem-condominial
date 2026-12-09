@@ -44,7 +44,7 @@ describe("formulário público do morador", () => {
     expect(validarChamado({ ...base, celular: "1132345678" }).celular).toBeUndefined();
     expect(validarChamado({ ...base, celular: "11912345678" }).celular).toBeUndefined();
     expect(validarChamado({ ...base, celular: "119123456" }).celular).toBeDefined();
-    expect(validarChamado({ ...base, celular: mascaraCelular("1191234567899") }).celular).toBe(
+    expect(validarChamado({ ...base, celular: "1191234567899" }).celular).toBe(
       "Informe um celular com DDD (10 ou 11 dígitos)",
     );
   });
@@ -52,7 +52,16 @@ describe("formulário público do morador", () => {
   it("masks phone numbers", () => {
     expect(mascaraCelular("1132345678")).toBe("(11) 3234-5678");
     expect(mascaraCelular("11912345678")).toBe("(11) 91234-5678");
-    expect(mascaraCelular("1191234567899")).toBe("1191234567899");
+  });
+
+  it("stops at 11 digits and drops a pasted +55", () => {
+    expect(mascaraCelular("1191234567899")).toBe("(11) 91234-5678");
+    expect(mascaraCelular("(11) 91234-56789")).toBe("(11) 91234-5678");
+    expect(mascaraCelular("+55 11 91234-5678")).toBe("(11) 91234-5678");
+    expect(mascaraCelular("+55 (11) 3234-5678")).toBe("(11) 3234-5678");
+    expect(mascaraCelular("5511912345678")).toBe("(11) 91234-5678");
+    expect(mascaraCelular("55912345678")).toBe("(55) 91234-5678");
+    expect(mascaraCelular("(55) 91234-56789")).toBe("(55) 91234-5678");
   });
 
   it("generates a PROT- protocol with 6 digits", () => {

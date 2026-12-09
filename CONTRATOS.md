@@ -328,7 +328,9 @@ houve classificação.
 (até 500 caracteres). Registra `prioridade_confirmada` quando a escolha
 confirma a sugestão. Uma escolha diferente ou abaixo de Urgente em ocorrência
 travada exige motivo e registra `prioridade_alterada`. O registro e a
-prioridade atual são persistidos na mesma transação.
+prioridade atual são persistidos na mesma transação. Pedir de novo a
+prioridade que o síndico confirmou ou escolheu por último devolve 200 e não
+grava outro registro.
 
 As duas rotas exigem `Authorization: Bearer <token>`. Devolvem 401 se a sessão
 for inválida ou ausente e 404 se o ID não estiver na carteira do síndico.

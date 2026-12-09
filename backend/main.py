@@ -458,6 +458,19 @@ def confirmar_acao(
             "marcaAcao": marca_acao(decisao.acao, decisao.responsavel, decisao.dataAgendada),
             "contatoResponsavel": contato}
 
+def _ultima_prioridade_do_sindico(cursor, ocorrencia_id):
+    """Devolve a prioridade da última confirmação ou mudança do síndico, ou None se ainda não houve."""
+    cursor.execute(
+        """
+        SELECT prioridade_final FROM registros_decisao
+        WHERE ocorrencia_id = %s AND tipo IN ('prioridade_confirmada', 'prioridade_alterada')
+        ORDER BY data_hora DESC, id DESC LIMIT 1
+        """,
+        (ocorrencia_id,),
+    )
+    linha = cursor.fetchone()
+    return linha[0] if linha else None
+
 # H10
 @app.patch("/ocorrencias/{id}/prioridade")
 def alterar_prioridade(id: int, body: PrioridadeBody, sindico=Depends(sindico_com_csrf)):
@@ -465,6 +478,8 @@ def alterar_prioridade(id: int, body: PrioridadeBody, sindico=Depends(sindico_co
         ocorrencia = _ocorrencia_da_carteira(cursor, id, sindico["id"], bloquear=True)
         if ocorrencia["status"] == "concluida":
             raise HTTPException(status_code=409, detail="A ocorrência está concluída")
+        if _ultima_prioridade_do_sindico(cursor, id) == body.prioridade == ocorrencia["prioridade"]:
+            return {"id": id, "prioridade": body.prioridade}
         sugerida = ocorrencia["prioridadeSugerida"]
         alterada = body.prioridade != sugerida or (
             ocorrencia["travada"] and body.prioridade != "urgente"

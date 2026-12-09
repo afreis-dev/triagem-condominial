@@ -180,6 +180,44 @@ def test_sem_entrada_no_historico_a_sugerida_e_a_prioridade_de_antes(cliente, co
     assert registros_de(conexao, ocorrencia_id)[0][2] == "normal"
 
 
+def test_confirmar_de_novo_a_mesma_prioridade_nao_repete_o_registro(cliente, conexao, nova):
+    ocorrencia_id = nova("urgente", travada=True, sugerida_pelo_sistema="urgente")
+    for _ in range(3):
+        resposta = alterar(cliente, ocorrencia_id, "urgente", None)
+        assert resposta.status_code == 200
+        assert resposta.json() == {"id": ocorrencia_id, "prioridade": "urgente"}
+    assert registros_de(conexao, ocorrencia_id) == [
+        ("prioridade_confirmada", "sindico", "urgente", "urgente", None, False)
+    ]
+
+
+def test_mudar_de_novo_para_a_mesma_prioridade_nao_repete_o_registro(cliente, conexao, nova):
+    ocorrencia_id = nova("normal", sugerida_pelo_sistema="normal")
+    assert alterar(cliente, ocorrencia_id, "alta", "vai atingir o bloco inteiro").status_code == 200
+    assert alterar(cliente, ocorrencia_id, "alta", "cliquei de novo").status_code == 200
+    assert registros_de(conexao, ocorrencia_id) == [
+        ("prioridade_alterada", "sindico", "normal", "alta", "vai atingir o bloco inteiro", False)
+    ]
+
+
+def test_voltar_para_uma_prioridade_de_antes_grava_de_novo(cliente, conexao, nova):
+    ocorrencia_id = nova("normal", sugerida_pelo_sistema="normal")
+    for prioridade in ("alta", "baixa", "alta"):
+        assert alterar(cliente, ocorrencia_id, prioridade).status_code == 200
+    assert [r[3] for r in registros_de(conexao, ocorrencia_id)] == ["alta", "baixa", "alta"]
+    assert prioridade_de(conexao, ocorrencia_id) == "alta"
+
+
+def test_grava_de_novo_se_a_prioridade_mudou_por_outro_caminho(cliente, conexao, nova):
+    ocorrencia_id = nova("urgente", travada=True, sugerida_pelo_sistema="urgente")
+    assert alterar(cliente, ocorrencia_id, "urgente", None).status_code == 200
+    with conexao, conexao.cursor() as cur:
+        cur.execute("UPDATE ocorrencias SET prioridade = 'alta' WHERE id = %s", (ocorrencia_id,))
+    assert alterar(cliente, ocorrencia_id, "urgente", None).status_code == 200
+    assert [r[0] for r in registros_de(conexao, ocorrencia_id)] == ["prioridade_confirmada"] * 2
+    assert prioridade_de(conexao, ocorrencia_id) == "urgente"
+
+
 @pytest.mark.parametrize(
     "prioridade, motivo, erros",
     [

@@ -32,10 +32,10 @@ export function somenteDigitos(v: string): string {
   return v.replace(/\D/g, "");
 }
 
-/** Brazilian phone mask: (11) 1234-5678 for 10 digits, (11) 91234-5678 for 11. */
+/** Brazilian phone mask: (11) 1234-5678 for 10 digits, (11) 91234-5678 for 11; drops a pasted +55 and any extra digit. */
 export function mascaraCelular(v: string): string {
-  const d = somenteDigitos(v);
-  if (d.length === 0 || d.length > 11) return d;
+  const d = somenteDigitos(v.replace(/^\s*\+?\s*55(?=(?:\D*\d){10,11}\D*$)/, "")).slice(0, 11);
+  if (d.length === 0) return d;
   if (d.length <= 2) return `(${d}`;
   const ddd = d.slice(0, 2);
   const resto = d.slice(2);
