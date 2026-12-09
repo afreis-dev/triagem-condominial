@@ -44,7 +44,11 @@ function LoginPage() {
     onSuccess: async (sindico) => {
       queryClient.clear();
       queryClient.setQueryData(CHAVE_SINDICO, sindico);
-      await navigate({ to: "/fila", search: {} } as never);
+      if (ocorrenciaId) {
+        await navigate({ to: "/ocorrencia/$id", params: { id: ocorrenciaId } });
+      } else {
+        await navigate({ to: "/fila", search: {} } as never);
+      }
     },
     onError: (falha) => {
       setErro(falha instanceof Error ? falha.message : "Erro ao realizar login.");
@@ -66,26 +70,7 @@ function LoginPage() {
     };
     setErrosCampos(erros);
     if (erros.identificador || erros.senha) return;
-
-    setCarregando(true);
-
-    try {
-      const sindico = await entrar(identificador.trim(), senha);
-      queryClient.clear();
-      queryClient.setQueryData(CHAVE_SINDICO, sindico);
-      if (ocorrenciaId) {
-        await navigate({ to: "/ocorrencia/$id", params: { id: ocorrenciaId } });
-      } else {
-        await navigate({ to: "/fila", search: {} });
-      }
-    } catch (erro) {
-      setErro(erro instanceof Error ? erro.message : "Erro ao realizar login.");
-    } finally {
-      setCarregando(false);
-    }
-=======
     login.mutate({ identificador: form.identificador.trim(), senha: form.senha });
->>>>>>> Stashed changes
   }
 
   const carregando = login.isPending;
@@ -97,9 +82,9 @@ function LoginPage() {
         className="pointer-events-none absolute inset-0"
         style={{
           backgroundImage: "url(/padrao.jpg)",
-            backgroundSize: "auto",
-            backgroundPosition: "center",
-            backgroundRepeat: "repeat",
+          backgroundSize: "720px auto",
+          backgroundPosition: "top left",
+          backgroundRepeat: "repeat",
         }}
       />
 
@@ -156,7 +141,7 @@ function LoginPage() {
                 type={mostrarSenha ? "text" : "password"}
                 autoComplete="current-password"
                 value={form.senha}
-                onChange={(e) => atualizarCampo("senha", e.target.value)}
+                onChange={(e) => setForm((a) => ({ ...a, senha: e.target.value }))}
                 aria-invalid={Boolean(errosCampos.senha)}
                 aria-describedby={errosCampos.senha ? "senha-erro" : undefined}
                 className="h-12 rounded-xl pr-10 shadow-sm"
