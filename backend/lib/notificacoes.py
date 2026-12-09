@@ -271,6 +271,30 @@ def _entregar_urgencia(aviso, tentativas):
     return ("falhou" if tentativas == TENTATIVAS else "pendente"), erro
 
 
+def _registrar_historico(conexao, cur, status, aviso, responsavel_id):
+    """Põe o aviso no histórico num savepoint, para uma falha ali não desfazer o envio já gravado."""
+    tipo, nota = HISTORICO[status]
+    if responsavel_id is None:
+        nota = "Alerta de urgência enviado ao síndico" if status == "enviada" else "Não foi possível alertar o síndico pelo WhatsApp"
+    else:
+        nota = nota.format(**aviso)
+    cur.execute("SAVEPOINT historico_do_aviso")
+    try:
+        resultado = registrar_decisao(
+            {"tipo": tipo, "ocorrenciaId": aviso["ocorrencia_id"], "quemDecidiu": "sistema",
+             "responsavel": "sindico" if responsavel_id is None else aviso["papel"], "nota": nota},
+            conexao=conexao,
+        )
+        if not resultado["ok"]:
+            registro.error(
+                "histórico do aviso da ocorrência %s recusado: %s", aviso["ocorrencia_id"], resultado["erros"],
+            )
+    except Exception:
+        cur.execute("ROLLBACK TO SAVEPOINT historico_do_aviso")
+        registro.exception("falha ao registrar no histórico o aviso da ocorrência %s", aviso["ocorrencia_id"])
+    cur.execute("RELEASE SAVEPOINT historico_do_aviso")
+
+
 def enviar_proxima(conexao):
     """Tenta entregar o próximo aviso pendente, com as urgências na frente. Devolve False se não houver nenhum."""
     with conexao, conexao.cursor() as cur:
@@ -298,17 +322,6 @@ def enviar_proxima(conexao):
             (status, erro, notificacao_id),
         )
         if status in HISTORICO:
-            tipo, nota = HISTORICO[status]
-            if responsavel_id is None:
-                nota = "Alerta de urgência enviado ao síndico" if status == "enviada" else "Não foi possível alertar o síndico pelo WhatsApp"
-            else:
-                nota = nota.format(**aviso)
-            resultado = registrar_decisao(
-                {"tipo": tipo, "ocorrenciaId": aviso["ocorrencia_id"], "quemDecidiu": "sistema",
-                 "responsavel": "sindico" if responsavel_id is None else aviso["papel"], "nota": nota},
-                conexao=conexao,
-            )
-            if not resultado["ok"]:
-                raise RuntimeError(f"registro do aviso recusado: {resultado['erros']}")
+            _registrar_historico(conexao, cur, status, aviso, responsavel_id)
     registro.info("aviso %s: %s", notificacao_id, status)
     return True

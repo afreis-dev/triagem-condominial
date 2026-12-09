@@ -376,6 +376,30 @@ def test_depois_de_uma_falha_o_aviso_sai_sem_repetir_a_apresentacao(conexao, con
     assert [tipo for tipo, _, _ in _historico_de_avisos(conexao, oid)] == ["aviso_enviado"]
 
 
+@pytest.mark.parametrize("falha", ["recusa", "erro-no-banco"])
+def test_falha_no_historico_nao_desfaz_o_envio(conexao, condominio, equipe, whatsapp, monkeypatch, caplog, falha):
+    def historico_com_falha(dados, conexao=None):
+        if falha == "recusa":
+            return {"ok": False, "erros": {"ocorrenciaId": "Ocorrência não encontrada"}}
+        with conexao.cursor() as cur:
+            cur.execute("SELECT 1 / 0")
+
+    oid = _ocorrencia(conexao, condominio)
+    _delegar(conexao, oid)
+    monkeypatch.setattr(notificacoes, "registrar_decisao", historico_com_falha)
+    assert _enviar_tudo(conexao) == 1
+    _adiantar(conexao)
+    assert _enviar_tudo(conexao) == 0
+
+    assert _avisos(conexao) == [(oid, "ocorrencia_delegada", "enviada", 1, None)]
+    assert _historico_de_avisos(conexao, oid) == []
+    assert f"aviso da ocorrência {oid}" in caplog.text
+    monkeypatch.setattr(notificacoes, "registrar_decisao", registrar_decisao)
+    _delegar(conexao, _ocorrencia(conexao, condominio))
+    assert _enviar_tudo(conexao) == 1
+    assert [texto.split()[0] for _, texto in whatsapp.mensagens] == ["Olá,", "Condomínio:", "Condomínio:"]
+
+
 @pytest.mark.parametrize("celular", [None, "", "1234", "(19) 9999", "+1 415 555 0100"])
 def test_responsavel_sem_celular_valido_falha_sem_chamar_o_whatsapp(conexao, condominio, equipe, whatsapp, celular):
     with conexao.cursor() as cur:
@@ -513,3 +537,25 @@ def test_processo_de_envio_nao_liga_sem_configurar_o_whatsapp(monkeypatch):
         monkeypatch.delenv(nome, raising=False)
     with pytest.raises(SystemExit, match="EVOLUTION_API_URL, EVOLUTION_INSTANCE, EVOLUTION_API_KEY"):
         enviar_notificacoes.main()
+
+
+def test_processo_de_envio_segue_depois_de_um_erro(monkeypatch, caplog):
+    for nome in enviar_notificacoes.CONFIGURACAO:
+        monkeypatch.setenv(nome, "valor-de-teste")
+    rodadas = []
+
+    def enviar_pendentes():
+        rodadas.append(len(rodadas) + 1)
+        if len(rodadas) == 1:
+            raise RuntimeError("histórico fora do ar")
+
+    def esperar(segundos):
+        if len(rodadas) == 2:
+            raise KeyboardInterrupt
+
+    monkeypatch.setattr(enviar_notificacoes, "enviar_pendentes", enviar_pendentes)
+    monkeypatch.setattr(enviar_notificacoes.time, "sleep", esperar)
+    with pytest.raises(KeyboardInterrupt):
+        enviar_notificacoes.main()
+    assert rodadas == [1, 2]
+    assert "histórico fora do ar" in caplog.text

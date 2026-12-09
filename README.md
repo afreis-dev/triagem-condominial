@@ -105,6 +105,18 @@ Esse comando cria, migra, testa e remove um banco temporário; não altera `tria
 
 Consulte o [Guia do banco de dados](./docs/banco-de-dados/README.md) para obter as instruções completas, a lista de comandos e a documentação da modelagem.
 
+### Aviso automático ao responsável (H23)
+
+Com a Evolution conectada e as migrations aplicadas, deixe rodando em outro terminal, na raiz do projeto:
+
+```bash
+python backend/enviar_notificacoes.py
+```
+
+O processo usa as mesmas variáveis `EVOLUTION_*` do envio e manda pelo WhatsApp os avisos das ocorrências que o síndico delegou ou aprovou em lote. Sem ele rodando, os avisos ficam pendentes e nada sai. Antes de ligar, confira os celulares da tabela `responsaveis`: os números dos dados de exemplo podem ser de pessoas reais.
+
+O mesmo processo envia os alertas de ocorrências classificadas como urgentes ao celular do síndico. Em desenvolvimento, `APP_URL=http://localhost:8080` permite copiar o endereço da mensagem e abrir a ocorrência no navegador do mesmo computador; o WhatsApp pode não torná-lo clicável. Na hospedagem, configure `APP_URL` com o endereço público HTTPS do frontend para que o link seja clicável e acessível. Sem `APP_URL`, o alerta é registrado como falha.
+
 ### Evolution API local (H20)
 
 No `.env` da raiz, defina `EVOLUTION_DB_PASSWORD` (alfanumérica) e `EVOLUTION_API_KEY` com valores próprios. O arquivo `.env` é ignorado pelo Git. A porta padrão da Evolution é `8081` para não conflitar com o frontend em `8080`.
@@ -156,18 +168,6 @@ Execute os comandos abaixo em PowerShell, na raiz do projeto. Use apenas o núme
 5. Para diagnosticar falhas, confira o terminal do FastAPI e execute `docker compose -f docker-compose.yml -f docker-compose.evolution.yml logs --tail 50 evolution-api`. Uma falha de comunicação ou erro HTTP no envio retorna `ok: false` sem expor a chave; confirme o estado da instância no manager antes de repetir. O formulário web do condomínio deve continuar funcionando; ele não depende do WhatsApp para criar ocorrências.
 
 Ao registrar evidências no Linear ou no PR, oculte números de telefone, IDs de mensagem e segredos.
-
-### Aviso automático ao responsável (H23)
-
-Com a Evolution conectada e as migrations aplicadas, deixe rodando em outro terminal, na raiz do projeto:
-
-```bash
-python backend/enviar_notificacoes.py
-```
-
-O processo usa as mesmas variáveis `EVOLUTION_*` do envio e manda pelo WhatsApp os avisos das ocorrências que o síndico delegou ou aprovou em lote. Sem ele rodando, os avisos ficam pendentes e nada sai. Antes de ligar, confira os celulares da tabela `responsaveis`: os números dos dados de exemplo podem ser de pessoas reais.
-
-O mesmo processo envia os alertas de ocorrências classificadas como urgentes ao celular do síndico. Em desenvolvimento, `APP_URL=http://localhost:8080` permite copiar o endereço da mensagem e abrir a ocorrência no navegador do mesmo computador; o WhatsApp pode não torná-lo clicável. Na hospedagem, configure `APP_URL` com o endereço público HTTPS do frontend para que o link seja clicável e acessível. Sem `APP_URL`, o alerta é registrado como falha.
 
 ## Da tarefa ao pull request
 
