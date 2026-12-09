@@ -16,6 +16,7 @@ from lib.registrar_decisao import buscar_decisoes, registrar_decisao
 from lib.salvar_ocorrencia import salvar_ocorrencia
 from lib.concluir_ocorrencia import concluir_ocorrencia
 from lib.notificacoes import avisar_responsavel
+from lib.celular_responsavel import confirmar_celular
 from lib.auth import criar_token, verificar_senha
 from lib.auth_deps import COOKIE_SESSAO, sindico_autenticado, sindico_com_csrf, verificar_acesso_ocorrencia
 from rotas.fila import rota_listar_fila
@@ -318,6 +319,7 @@ def concluir(id: int, sindico=Depends(sindico_com_csrf)):
 class DecisaoAcao(BaseModel):
     acao: Literal["delegar", "agendar", "eu_mesmo"]
     responsavel: str | None = None
+    celular: str | None = None
     dataAgendada: date | None = None
     nota: str = Field(default="", max_length=500)
 
@@ -334,12 +336,12 @@ def _consultar_ocorrencia_acao(cursor, id: int, *, bloquear: bool = False):
         raise HTTPException(status_code=404, detail="Ocorrência não encontrada")
     return ocorrencia
 
-def _papeis_delegaveis(cursor, condominio_id):
+def _responsaveis_delegaveis(cursor, condominio_id):
     cursor.execute(
-        "SELECT papel FROM responsaveis WHERE condominio_id = %s ORDER BY papel",
+        "SELECT papel, celular FROM responsaveis WHERE condominio_id = %s ORDER BY papel",
         (condominio_id,),
     )
-    return [papel for (papel,) in cursor.fetchall()]
+    return {papel: (celular or "").strip() or None for papel, celular in cursor.fetchall()}
 
 @app.get("/ocorrencias/{id}/responsaveis")
 def listar_responsaveis_ocorrencia(
@@ -352,10 +354,11 @@ def listar_responsaveis_ocorrencia(
 
         with conn.cursor() as cursor:
             condominio_id, sugerido, _ = _consultar_ocorrencia_acao(cursor, id)
-            papeis = _papeis_delegaveis(cursor, condominio_id)
+            celulares = _responsaveis_delegaveis(cursor, condominio_id)
     return {
-        "responsaveis": papeis,
-        "responsavelSugerido": sugerido if sugerido in papeis else None,
+        "responsaveis": list(celulares),
+        "responsavelSugerido": sugerido if sugerido in celulares else None,
+        "celulares": celulares,
     }
 
 @app.post("/ocorrencias/{id}/acoes", status_code=201)
@@ -375,11 +378,16 @@ def confirmar_acao(
             condominio_id, _, status = _consultar_ocorrencia_acao(cursor, id, bloquear=True)
             if status != "nova":
                 raise HTTPException(status_code=409, detail="A ocorrência precisa estar em Nova")
-            if decisao.acao == "delegar" and decisao.responsavel not in _papeis_delegaveis(cursor, condominio_id):
-                raise HTTPException(status_code=422, detail="Escolha um responsável do condomínio")
+            if decisao.acao == "delegar":
+                if decisao.responsavel not in _responsaveis_delegaveis(cursor, condominio_id):
+                    raise HTTPException(status_code=422, detail="Escolha um responsável do condomínio")
+                celular = confirmar_celular(cursor, condominio_id, decisao.responsavel, decisao.celular)
+                if not celular["ok"]:
+                    raise HTTPException(status_code=422, detail=celular["erros"]["celular"])
 
             resultado = registrar_decisao(
-                {"tipo": "acao", "ocorrenciaId": id, "quemDecidiu": "sindico", **decisao.model_dump(mode="json")},
+                {"tipo": "acao", "ocorrenciaId": id, "quemDecidiu": "sindico",
+                 **decisao.model_dump(mode="json", exclude={"celular"})},
                 conexao=conn,
             )
             if not resultado["ok"]:

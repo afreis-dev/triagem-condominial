@@ -442,7 +442,7 @@ export function formatarData(iso: string): string {
 
 export const ERRO_DATA_PASSADA = "Escolha uma data de hoje em diante";
 
-export type ErrosDecisao = Partial<Record<"tipo" | "responsavel" | "data", string>>;
+export type ErrosDecisao = Partial<Record<"tipo" | "responsavel" | "data" | "celular", string>>;
 
 export type RascunhoDecisao = { [K in keyof Decisao]?: Decisao[K] | undefined };
 
