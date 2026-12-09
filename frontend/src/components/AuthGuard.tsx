@@ -1,12 +1,14 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { useNavigate } from "@tanstack/react-router";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useLocation, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { CHAVE_SINDICO, obterSindico, type Sindico } from "@/lib/auth";
 import { SindicoContext } from "./sindico-context";
 
 export function AuthGuard({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
+  const pathname = useLocation({ select: (location) => location.pathname });
   const queryClient = useQueryClient();
+  const redirecionando = useRef(false);
   const [sindico, setSindico] = useState<Sindico | null>(
     () => queryClient.getQueryData<Sindico>(CHAVE_SINDICO) ?? null,
   );
@@ -15,13 +17,15 @@ export function AuthGuard({ children }: { children: ReactNode }) {
     let ativo = true;
 
     const expirar = () => {
-      if (!ativo) return;
+      if (!ativo || redirecionando.current) return;
+      redirecionando.current = true;
       setSindico(null);
       queryClient.clear();
-      void navigate({ to: "/login" });
+      const ocorrenciaId = pathname.match(/^\/ocorrencia\/(\d+)\/?$/)?.[1];
+      void navigate({ to: "/login", search: ocorrenciaId ? { ocorrenciaId } : {} });
     };
     window.addEventListener("triagem-sessao-expirada", expirar);
-    if (!queryClient.getQueryData(CHAVE_SINDICO)) {
+    if (!redirecionando.current && !queryClient.getQueryData(CHAVE_SINDICO)) {
       obterSindico()
         .then((perfil) => {
           if (ativo) {
@@ -36,7 +40,7 @@ export function AuthGuard({ children }: { children: ReactNode }) {
       ativo = false;
       window.removeEventListener("triagem-sessao-expirada", expirar);
     };
-  }, [navigate, queryClient]);
+  }, [navigate, pathname, queryClient]);
 
   if (!sindico) {
     return <div className="flex min-h-screen items-center justify-center">Validando sessão...</div>;
