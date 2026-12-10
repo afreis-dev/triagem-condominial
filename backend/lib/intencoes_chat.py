@@ -17,7 +17,7 @@ ABERTURA = re.compile(
     r"|\b(?:tem|esta|ta|estao|tenho|aconteceu|houve)\b"
     r"(?:(?!\b(?:chamado|ocorrencia|protocolo|status|andamento|situacao)\b).){0,80}"
     r"\b(?:vazamento|gas|fogo|fumaca|agua|luz|elevador|portao|barulho|infiltracao|problema|quebrado|parado|vazando)\b"
-    r"|\b(?:quebrou|parou|vazando|vaza|apagou|entupiu|nao funciona|nao abre|nao fecha)\b"
+    r"|\b(?:quebrou|parou|queimou|vazando|vaza|apagou|entupiu|nao funciona|nao abre|nao fecha)\b"
     r"|\b(?:lampada.*queimada|barulho|cheiro de gas|sem luz|infiltracao|vazamento)\b"
 )
 RELATO_ATUAL = re.compile(r"\b(?:tem|esta|ta|estao|tenho|aconteceu|houve|quebrou|parou|vazando|vaza|apagou|entupiu|nao funciona)\b")
