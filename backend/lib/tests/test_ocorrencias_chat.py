@@ -1,5 +1,10 @@
 from lib import ocorrencias_chat
-from lib.ocorrencias_chat import criar_ocorrencia_por_chat, resolver_condominio, _telefone_do_whatsapp
+from lib.ocorrencias_chat import (
+    buscar_condominio,
+    criar_ocorrencia_por_chat,
+    resolver_condominio,
+    _telefone_do_whatsapp,
+)
 
 
 class _CursorFake:
@@ -64,6 +69,32 @@ def test_monta_os_dados_e_reusa_salvar_ocorrencia(monkeypatch):
     assert vistos["dados"]["celular"] == "11999991234"
     assert vistos["dados"]["origem"] == "morador"
     assert vistos["dados"]["condominioId"] == 7
+
+
+def test_buscar_sem_referencia_nao_sugere():
+    assert buscar_condominio("") == {"id": None, "sugestoes": []}
+    assert buscar_condominio(None) == {"id": None, "sugestoes": []}
+
+
+def test_buscar_por_codigo_exato_usa_resolver(monkeypatch):
+    monkeypatch.setattr(ocorrencias_chat, "resolver_condominio", lambda ref, conexao=None: 7)
+    assert buscar_condominio("VV-01") == {"id": 7, "sugestoes": []}
+
+
+def test_buscar_por_nome_sugere_ate_tres_parecidos(monkeypatch):
+    monkeypatch.setattr(ocorrencias_chat, "resolver_condominio", lambda ref, conexao=None: None)
+    monkeypatch.setattr(ocorrencias_chat, "_condominios", lambda conexao: [
+        (1, "Residencial Aurora", "Centro"),
+        (2, "Residencial Aura", "Jardim"),
+        (3, "Edifício Sol", "Centro"),
+        (4, "Mata Verde", "Vila"),
+    ])
+    resultado = buscar_condominio("residencial aurra")
+    assert resultado["id"] is None
+    nomes = [s["nome"] for s in resultado["sugestoes"]]
+    assert "Residencial Aurora" in nomes
+    assert "Mata Verde" not in nomes
+    assert len(resultado["sugestoes"]) <= 3
 
 
 def test_resolver_sem_identificador_nao_consulta():

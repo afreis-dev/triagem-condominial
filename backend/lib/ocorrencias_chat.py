@@ -1,14 +1,21 @@
+import difflib
 import logging
 import re
 
 try:
     from .salvar_ocorrencia import salvar_ocorrencia
     from .conexao import conectar
+    from .classificar import normalizar
 except ImportError:
     from salvar_ocorrencia import salvar_ocorrencia
     from conexao import conectar
+    from classificar import normalizar
 
 logger = logging.getLogger(__name__)
+
+LISTAR_CONDOMINIOS = "SELECT id, nome, bairro FROM condominios"
+LIMIAR_NOME = 0.6
+MAX_SUGESTOES = 3
 
 ERRO_SEM_TELEFONE = "Não consegui identificar seu telefone pelo WhatsApp. Tente de novo ou fale com o síndico."
 
@@ -54,6 +61,64 @@ def resolver_condominio(identificador, conexao=None):
             return None
         cur.execute("RELEASE SAVEPOINT resolver_condominio")
         return condominio_id
+
+
+def _listar_condominios(conexao):
+    """Lê id, nome e bairro de todos os condomínios."""
+    with conexao.cursor() as cur:
+        cur.execute(LISTAR_CONDOMINIOS)
+        return cur.fetchall()
+
+
+def _condominios(conexao):
+    """Lê os condomínios protegendo a transação; devolve lista vazia se a consulta falhar."""
+    if conexao is None:
+        conn = conectar()
+        try:
+            return _listar_condominios(conn)
+        except Exception:
+            logger.warning("falha ao listar condomínios", exc_info=True)
+            return []
+        finally:
+            conn.close()
+    with conexao.cursor() as cur:
+        cur.execute("SAVEPOINT buscar_condominio")
+        try:
+            linhas = _listar_condominios(conexao)
+        except Exception:
+            cur.execute("ROLLBACK TO SAVEPOINT buscar_condominio")
+            logger.warning("falha ao listar condomínios", exc_info=True)
+            return []
+        cur.execute("RELEASE SAVEPOINT buscar_condominio")
+        return linhas
+
+
+def _sugerir_por_nome(referencia, conexao):
+    """Até três condomínios mais parecidos com o nome; nunca devolve a lista toda."""
+    alvo = normalizar(referencia)
+    if not alvo:
+        return []
+    ranqueado = []
+    for cid, nome, bairro in _condominios(conexao):
+        nome_norm = normalizar(nome)
+        escore = difflib.SequenceMatcher(None, alvo, nome_norm).ratio()
+        if alvo in nome_norm:
+            escore = max(escore, 0.9)
+        if escore >= LIMIAR_NOME:
+            ranqueado.append((escore, {"id": cid, "nome": nome, "endereco": bairro}))
+    ranqueado.sort(key=lambda item: item[0], reverse=True)
+    return [sugestao for _, sugestao in ranqueado[:MAX_SUGESTOES]]
+
+
+def buscar_condominio(referencia, conexao=None):
+    """Acha o condomínio pelo código (exato) ou sugere pelos nomes mais parecidos."""
+    ref = (referencia or "").strip()
+    if not ref:
+        return {"id": None, "sugestoes": []}
+    exato = resolver_condominio(ref, conexao)
+    if exato is not None:
+        return {"id": exato, "sugestoes": []}
+    return {"id": None, "sugestoes": _sugerir_por_nome(ref, conexao)}
 
 
 def criar_ocorrencia_por_chat(dados, conexao=None):

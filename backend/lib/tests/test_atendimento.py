@@ -7,7 +7,7 @@ from lib.atendimento import atender
 @pytest.fixture(autouse=True)
 def sem_banco(monkeypatch):
     monkeypatch.setattr(chatbot, "_emergencia", lambda texto: False)
-    monkeypatch.setattr(atendimento, "resolver_condominio", lambda referencia, conexao: 1)
+    monkeypatch.setattr(atendimento, "buscar_condominio", lambda referencia, conexao: {"id": 1, "sugestoes": []})
     memoria = {}
     monkeypatch.setattr(
         atendimento, "carregar_conversa",
@@ -41,12 +41,12 @@ def _msg(texto, mensagem_id):
 
 def test_mantem_a_conversa_entre_mensagens_e_envia_pro_morador():
     enviadas = []
-    primeira = atender(_msg("tá vazando água", "m1"), _ConexaoFake(), enviar=enviadas.append)
-    assert primeira["acao"] == "perguntar_local"
+    primeira = atender(_msg("oi", "m1"), _ConexaoFake(), enviar=enviadas.append)
+    assert primeira["acao"] == "perguntar_condominio"
 
-    segunda = atender(_msg("garagem", "m2"), _ConexaoFake(), enviar=enviadas.append)
-    assert segunda["acao"] == "oferecer_envio"
-    assert segunda["conversa"]["local"] == "garagem"
+    segunda = atender(_msg("vista verde", "m2"), _ConexaoFake(), enviar=enviadas.append)
+    assert segunda["acao"] == "perguntar_problema"
+    assert segunda["conversa"]["condominio_id"] == 1
     assert all(d["destinatario"] == "5511999999999" for d in enviadas)
 
 
@@ -60,8 +60,10 @@ def test_conclui_a_conversa_e_abre_o_chamado(monkeypatch):
     monkeypatch.setattr(atendimento, "criar_ocorrencia_por_chat", abrir)
     enviadas = []
 
-    atender(_msg("lâmpada queimada no hall", "m1"), _ConexaoFake())
-    resultado = atender(_msg("1", "m2"), _ConexaoFake(), enviar=enviadas.append)
+    atender(_msg("oi", "m1"), _ConexaoFake())
+    atender(_msg("vista verde", "m2"), _ConexaoFake())
+    atender(_msg("lâmpada queimada no hall", "m3"), _ConexaoFake())
+    resultado = atender(_msg("2", "m4"), _ConexaoFake(), enviar=enviadas.append)
 
     assert resultado["acao"] == "chamado_aberto"
     assert abertas and abertas[0]["condominioId"] == 1
@@ -71,7 +73,7 @@ def test_conclui_a_conversa_e_abre_o_chamado(monkeypatch):
 def test_envia_so_depois_do_commit():
     conexao = _ConexaoFake()
     momentos = []
-    atender(_msg("tá vazando água", "m1"), conexao, enviar=lambda d: momentos.append(conexao.commits))
+    atender(_msg("oi", "m1"), conexao, enviar=lambda d: momentos.append(conexao.commits))
     assert conexao.commits == 1
     assert momentos == [1]
 
@@ -84,7 +86,7 @@ def test_falha_ao_salvar_conversa_faz_rollback_e_nao_envia(monkeypatch):
     conexao = _ConexaoFake()
     enviadas = []
     with pytest.raises(RuntimeError):
-        atender(_msg("tá vazando água", "m1"), conexao, enviar=enviadas.append)
+        atender(_msg("oi", "m1"), conexao, enviar=enviadas.append)
     assert conexao.commits == 0
     assert conexao.rollbacks == 1
     assert enviadas == []
