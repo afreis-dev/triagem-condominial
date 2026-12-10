@@ -1,7 +1,6 @@
 import { useCallback, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { ClipboardPaste } from "lucide-react";
-import { NoPolegar } from "@/components/BarraPolegar";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -93,14 +92,15 @@ export function ColarMensagemDialog({ aoSalvar }: { aoSalvar: () => void }) {
 
   return (
     <Dialog open={aberto} onOpenChange={(proximo) => (proximo ? setAberto(true) : fechar())}>
-      <NoPolegar>
+      <div className="flex flex-col items-center gap-1">
         <DialogTrigger asChild>
-          <Button variant="outline" className="h-10 bg-card">
-            <ClipboardPaste className="size-4" aria-hidden />
-            Inserir
+          <Button variant="outline" size="icon" aria-label="Inserir" className="size-14 rounded-2xl bg-card shadow-sm">
+            <ClipboardPaste className="size-6" aria-hidden />
           </Button>
         </DialogTrigger>
-      </NoPolegar>
+        <span className="text-xs font-medium text-muted-foreground">Inserir</span>
+      </div>
+
 
       <DialogContent className="max-h-[calc(100dvh-2rem)] max-w-[calc(100%-2rem)] overflow-y-auto rounded-xl sm:max-w-lg">
         <form onSubmit={enviar} className="grid gap-4">

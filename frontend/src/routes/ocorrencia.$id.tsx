@@ -4,7 +4,6 @@ import { Link, createFileRoute } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
-  CheckCheck,
   FileText,
   Lightbulb,
   MessageCircle,
@@ -104,12 +103,12 @@ function OcorrenciaPage() {
   const contato = detalhe.data?.contatoResponsavel ?? delegacao?.contato;
   const linkAvisoWhatsapp = contato?.temCelular
     ? montarLinkAvisoWhatsapp({
-      celular: contato.celular,
-      condominio: o.condominioNome ?? nomeCondominio(o.condominioId),
-      local: o.local,
-      descricao: o.descricao,
-      protocolo: o.protocolo,
-    })
+        celular: contato.celular,
+        condominio: o.condominioNome ?? nomeCondominio(o.condominioId),
+        local: o.local,
+        descricao: o.descricao,
+        protocolo: o.protocolo,
+      })
     : null;
 
   async function concluir(ocorrencia: Ocorrencia) {
@@ -178,7 +177,7 @@ function OcorrenciaPage() {
               {o.fonte === "ia" ? "Sugerido pelo sistema (IA)" : "Classificado por regras"}
             </p>
           )}
-          <ul className="grid gap-1.5 text-">
+          <ul className="grid gap-1.5 text-sm">
             {porQueEstaAqui(o).map((r) => (
               <li key={r} className="flex gap-2">
                 <span aria-hidden className="mt-2 size-1.5 shrink-0 rounded-full bg-primary" />
@@ -189,9 +188,7 @@ function OcorrenciaPage() {
         </Secao>
 
         <Secao titulo="Descrição" icone={<FileText className="size-4" />}>
-          <span className="font-mono text-xs text-muted-foreground"> </span>
-          <ul className="grid gap-1.5 text-sm"> </ul>
-          <p className="whitespace-pre-line text-[15px] leading-relaxed"> </p>
+          <p className="whitespace-pre-line text- leading-relaxed">{o.descricao}</p>
           <div className="mt-4 grid gap-3 border-t pt-4 sm:grid-cols-2">
             {relator && (
               <div className="flex items-start gap-2.5">
@@ -221,7 +218,9 @@ function OcorrenciaPage() {
                 <span className="text-muted-foreground">Hora de entrada: </span>
                 <time dateTime={o.criadaEm}>
                   {new Intl.DateTimeFormat("pt-BR", {
-                    dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo",
+                    dateStyle: "short",
+                    timeStyle: "short",
+                    timeZone: "America/Sao_Paulo",
                   }).format(new Date(o.criadaEm))}
                 </time>
               </p>
@@ -256,31 +255,28 @@ function OcorrenciaPage() {
         {demonstracao && o.status !== "concluida" && (
           <DecisaoSecao ocorrencia={o} aoEscolher={() => setDecidindo(true)} />
         )}
+
         {!demonstracao && o.status === "nova" && !delegacao && (
           <DecisaoSecao
             idReal={String(o.id)}
             aoEscolher={() => setDecidindo(true)}
-            aoRegistrar={(tipo, contato) => {
+            aoRegistrar={(_tipo, contatoRegistrado) => {
               void queryClient.invalidateQueries({ queryKey: chaveFila() });
               void queryClient.invalidateQueries({ queryKey: ["historico", o.id] });
-              if (tipo === "delegar") {
-                setDelegacao({ contato });
-                void queryClient.invalidateQueries({ queryKey: ["ocorrencia", id], exact: true });
-                return;
-              }
-              void navigate({ to: "/fila", search: { aba: "andamento" } });
+              setDelegacao({ contato: contatoRegistrado });
             }}
           />
         )}
+
         {(delegacao || contato) && o.status !== "concluida" && (
           <Secao titulo="Delegação registrada" icone={<MessageCircle className="size-4" />}>
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               {contato && (
                 <div className="text-sm">
-                  <p>Delegada para <strong>{PAPEIS_RESPONSAVEL.get(contato.papel) ?? contato.papel}</strong></p>
-                  {contato.temCelular && (
-                    <p className="text-muted-foreground">{contato.celular}</p>
-                  )}
+                  <p>
+                    Delegada para <strong>{PAPEIS_RESPONSAVEL.get(contato.papel) ?? contato.papel}</strong>
+                  </p>
+                  {contato.temCelular && <p className="text-muted-foreground">{contato.celular}</p>}
                 </div>
               )}
               {linkAvisoWhatsapp ? (
@@ -306,10 +302,7 @@ function OcorrenciaPage() {
           <Historico ocorrencia={o} />
         ) : (
           <Historico
-            ocorrencia={{
-              ...o,
-              historico: historico.data ?? [],
-            }}
+            ocorrencia={{ ...o, historico: historico.data ?? [] }}
             carregando={historico.isPending}
             erro={historico.isError}
             aoTentarNovamente={() => void historico.refetch()}

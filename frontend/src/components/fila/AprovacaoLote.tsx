@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ListChecks } from "lucide-react";
 import { toast } from "sonner";
-import { NoPolegar } from "@/components/BarraPolegar";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -104,14 +103,19 @@ export function AprovacaoLote() {
   return (
     <>
       <Dialog open={aberto} onOpenChange={alternarDialog}>
-        <NoPolegar>
+        <div className="flex flex-col items-center gap-1">
           <DialogTrigger asChild>
-            <Button className="h-10">
-              <ListChecks className="size-4" aria-hidden />
-              Aprovar
+            <Button size="icon" aria-label="Aprovar" className="relative size-14 rounded-2xl shadow-sm">
+              <ListChecks className="size-6" aria-hidden />
+              {ocorrencias.length > 0 && (
+                <span className="absolute -right-1 -top-1 flex size-5 items-center justify-center rounded-full bg-white text- font-bold text-primary shadow">
+                  {ocorrencias.length}
+                </span>
+              )}
             </Button>
           </DialogTrigger>
-        </NoPolegar>
+          <span className="text-xs font-medium text-muted-foreground">Aprovar</span>
+        </div>
 
         <DialogContent className="flex max-h- max-w-xl flex-col max-md:bottom-0 max-md:top-auto max-md:translate-y-0 max-md:rounded-t-xl max-md:p-4">
           <DialogHeader className="max-md:pr-8 max-md:text-left">

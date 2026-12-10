@@ -3,7 +3,6 @@ import { useEffect, useMemo, useState } from "react";
 import { Building2, Filter, RefreshCw, Ticket } from "lucide-react";
 import { toast } from "sonner";
 import { AuthGuard } from "@/components/AuthGuard";
-import { BarraPolegar } from "@/components/BarraPolegar";
 import { MenuSindico } from "@/components/MenuSindico";
 import { AprovacaoLote } from "@/components/fila/AprovacaoLote";
 import { ColarMensagemDialog } from "@/components/fila/ColarMensagemDialog";
@@ -63,9 +62,7 @@ export const Route = createFileRoute("/fila")({
 function FilaProtegida() {
   return (
     <AuthGuard>
-      <BarraPolegar>
-        <FilaPage />
-      </BarraPolegar>
+      <FilaPage />
     </AuthGuard>
   );
 }
@@ -168,7 +165,7 @@ function FilaPage() {
   const mostrarPainelFiltros = mostrarFiltros || mostrarFiltroCondominio;
 
   return (
-    <div className="min-h-screen pb-10 max-md:pb-24">
+    <div className="min-h-screen pb-10">
       <header className="relative overflow-hidden border-b bg-surface">
         <div
           aria-hidden="true"
@@ -180,7 +177,7 @@ function FilaPage() {
             backgroundRepeat: "no-repeat",
           }}
         />
-        <div className="relative z-10 mx-auto flex max-w-6xl flex-col gap-6 px-4 py-12 sm:px-6">
+        <div className="relative z-10 mx-auto flex max-w-6xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-12">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <p className="flex items-center gap-2 text-sm font-semibold">
@@ -189,8 +186,8 @@ function FilaPage() {
                 </span>
                 Triagem do Síndico
               </p>
-              <h1 className="mt-4 text-5xl font-bold leading-tight">Olá, {nomeSindico}!</h1>
-              <p className="mt-1 text-lg text-muted-foreground">
+              <h1 className="mt-4 text-3xl font-bold leading-tight sm:text-5xl">Olá, {nomeSindico}!</h1>
+              <p className="mt-1 text-base text-muted-foreground sm:text-lg">
                 Você tem{" "}
                 <strong className="font-semibold text-destructive">
                   {contagemUrgente} {contagemUrgente === 1 ? "urgente" : "urgentes"}
@@ -198,23 +195,28 @@ function FilaPage() {
                 esperando.
               </p>
             </div>
-            <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
-              <ColarMensagemDialog aoSalvar={atualizarAposSalvar} />
-              <AprovacaoLote />
+            <MenuSindico />
+          </div>
+
+          <div className="flex items-start justify-center gap-8">
+            <ColarMensagemDialog aoSalvar={atualizarAposSalvar} />
+            <AprovacaoLote />
+            <div className="flex flex-col items-center gap-1">
               <Button
                 variant="outline"
                 size="icon"
                 aria-label="Atualizar"
-                className="size-10 bg-card"
+                className="size-14 rounded-2xl bg-card shadow-sm"
                 onClick={() => void fila.refetch()}
                 disabled={fila.isFetching}
               >
-                <RefreshCw className={cn("size-4", fila.isFetching && "animate-spin")} aria-hidden />
+                <RefreshCw className={cn("size-6", fila.isFetching && "animate-spin")} aria-hidden />
               </Button>
-              <MenuSindico />
+              <span className="text-xs font-medium text-muted-foreground">Atualizar</span>
             </div>
           </div>
 
+          {/* Linha 3: abas */}
           <nav
             role="tablist"
             aria-label="Status"
@@ -230,7 +232,7 @@ function FilaPage() {
                   aria-selected={ativo}
                   onClick={() => set({ aba: s.id === "nova" ? undefined : s.id })}
                   className={cn(
-                    "flex flex-1 items-center justify-center rounded-full px-8 py-2.5 text-base font-medium transition-colors sm:flex-none",
+                    "flex flex-1 items-center justify-center rounded-full px-4 py-2.5 text-base font-medium transition-colors sm:flex-none sm:px-8",
                     ativo
                       ? "bg-card text-foreground shadow-card"
                       : "text-muted-foreground hover:text-foreground",
