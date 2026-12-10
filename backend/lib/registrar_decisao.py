@@ -115,6 +115,8 @@ def _validar(dados):
         valores["responsavel"] = texto(dados.get("responsavel"))
         if valores["responsavel"] not in RESPONSAVEIS:
             erros["responsavel"] = "Escolha o responsável"
+    elif tipo == "conclusao":
+        valores["nota"] = texto(dados.get("nota"))
     return erros, valores
 
 def _gravar(conexao, erros, valores):

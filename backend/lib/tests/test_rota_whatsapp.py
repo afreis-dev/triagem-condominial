@@ -8,6 +8,7 @@ import rotas.whatsapp as modulo
 @pytest.fixture
 def cliente(monkeypatch):
     monkeypatch.setenv("WHATSAPP_WEBHOOK_SECRET", "segredo-de-teste")
+    monkeypatch.setenv("CHATBOT_ATIVO", "false")
     return TestClient(main.app)
 
 
@@ -109,3 +110,28 @@ def test_rejeita_payload_invalido_sem_registrar(cliente, evento, monkeypatch, mu
 def test_nao_confirma_falha_do_servico(cliente, evento, monkeypatch):
     monkeypatch.setattr(modulo, "registrar_mensagem", lambda dados: {"ok": False})
     assert enviar(cliente, evento).status_code == 503
+
+
+def test_atende_apenas_mensagem_nova_de_numero_permitido(cliente, evento, monkeypatch):
+    monkeypatch.setenv("CHATBOT_ATIVO", "true")
+    monkeypatch.setenv("CHATBOT_NUMEROS_PERMITIDOS", "5511999999999")
+    chamadas = []
+    monkeypatch.setattr(modulo, "registrar_mensagem", lambda dados: {"ok": True, "nova": True})
+    import lib.atendimento as atendimento
+    monkeypatch.setattr(atendimento, "atender", lambda dados, enviar: chamadas.append(dados))
+
+    assert enviar(cliente, evento).status_code == 200
+    assert len(chamadas) == 1
+
+    monkeypatch.setattr(modulo, "registrar_mensagem", lambda dados: {"ok": True, "nova": False})
+    assert enviar(cliente, evento).status_code == 200
+    assert len(chamadas) == 1
+
+    monkeypatch.setenv("CHATBOT_NUMEROS_PERMITIDOS", "5511988888888")
+    monkeypatch.setattr(modulo, "registrar_mensagem", lambda dados: {"ok": True, "nova": True})
+    assert enviar(cliente, evento).status_code == 200
+    assert len(chamadas) == 1
+
+    monkeypatch.setenv("CHATBOT_NUMEROS_PERMITIDOS", "+55 (11) 99999-9999")
+    assert enviar(cliente, evento).status_code == 200
+    assert len(chamadas) == 2

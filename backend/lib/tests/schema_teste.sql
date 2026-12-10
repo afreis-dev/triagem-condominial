@@ -85,3 +85,17 @@ CREATE TABLE notificacoes (
     criada_em TIMESTAMPTZ NOT NULL DEFAULT now(),
     enviar_apos TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+CREATE TABLE avisos_morador (
+    id SERIAL PRIMARY KEY,
+    ocorrencia_id INTEGER NOT NULL REFERENCES ocorrencias (id),
+    registro_id INTEGER NOT NULL REFERENCES registros_decisao (id),
+    tipo TEXT NOT NULL CHECK (tipo IN ('assumido', 'resolvido')),
+    celular TEXT NOT NULL,
+    mensagem TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pendente',
+    tentativas INTEGER NOT NULL DEFAULT 0,
+    enviar_apos TIMESTAMPTZ NOT NULL DEFAULT now(),
+    ultimo_erro TEXT,
+    UNIQUE (ocorrencia_id, tipo)
+);

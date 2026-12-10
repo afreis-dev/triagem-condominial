@@ -21,6 +21,8 @@ import { PrioridadeSecao } from "@/components/ocorrencia/PrioridadeSecao";
 import { Secao } from "@/components/ocorrencia/Secao";
 import { PriorityBadge } from "@/components/fila/PriorityBadge";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { chaveFila, useConclusaoApi, useOcorrenciaApi } from "@/lib/fila-api";
 import type { ContatoResponsavel } from "@/lib/h11-api";
@@ -77,6 +79,8 @@ function OcorrenciaPage() {
   const celular = useIsMobile();
   const [decidindo, setDecidindo] = useState(false);
   const [delegacao, setDelegacao] = useState<{ contato?: ContatoResponsavel | null | undefined }>();
+  const [confirmarConclusao, setConfirmarConclusao] = useState(false);
+  const [notaConclusao, setNotaConclusao] = useState("");
   const o = demonstracao ? ocorrenciasDemo.find((x) => `demo-${x.id}` === id) : detalhe.data;
   const historico = useHistoricoApi(Number(id), !demonstracao && Boolean(o));
 
@@ -118,13 +122,14 @@ function OcorrenciaPage() {
       if (demonstracao) {
         atualizarOcorrencia(ocorrencia.id, (x) => concluirOcorrencia(x, new Date().toISOString()));
       } else {
-        await conclusao.mutateAsync(ocorrencia.id);
+        await conclusao.mutateAsync({ id: ocorrencia.id, nota: notaConclusao.trim() });
       }
     } catch (erro) {
       toast.error(erro instanceof Error ? erro.message : "Não foi possível concluir a ocorrência.");
       return;
     }
     toast.success(demonstracao ? "Ocorrência de demonstração concluída" : "Ocorrência concluída");
+    setConfirmarConclusao(false);
     await navigate({ to: "/fila", search: { aba: "concluida" } });
   }
 
@@ -152,7 +157,7 @@ function OcorrenciaPage() {
                 variant={celular && linkAvisoWhatsapp ? "outline" : "default"}
                 className="h-10 shrink-0"
                 disabled={conclusao.isPending}
-                onClick={() => void concluir(o)}
+                onClick={() => setConfirmarConclusao(true)}
               >
                 <CheckCheck />
                 {conclusao.isPending ? "Concluindo…" : "Concluir"}
@@ -162,6 +167,21 @@ function OcorrenciaPage() {
           <MenuSindico />
         </div>
       </header>
+
+      <Dialog open={confirmarConclusao} onOpenChange={setConfirmarConclusao}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Concluir ocorrência</DialogTitle>
+            <DialogDescription>O morador receberá um aviso de resolução pelo WhatsApp. Você pode informar o que foi feito.</DialogDescription>
+          </DialogHeader>
+          <label htmlFor="nota-conclusao" className="text-sm font-medium">O que foi feito? (opcional)</label>
+          <Textarea id="nota-conclusao" maxLength={500} value={notaConclusao} onChange={(evento) => setNotaConclusao(evento.target.value)} />
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setConfirmarConclusao(false)} disabled={conclusao.isPending}>Cancelar</Button>
+            <Button onClick={() => void concluir(o)} disabled={conclusao.isPending}>{conclusao.isPending ? "Concluindo…" : "Confirmar conclusão"}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <main className="mx-auto grid max-w-3xl grid-cols-1 gap-3 px-4 pt-4 wrap-anywhere sm:gap-4 sm:px-6 sm:pt-6">
         {demonstracao && <p role="status">Ocorrência de demonstração</p>}

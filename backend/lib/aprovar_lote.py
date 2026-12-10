@@ -1,5 +1,6 @@
 from fastapi import HTTPException
 from .notificacoes import avisar_responsavel
+from .avisos_morador import avisar_morador
 from .registrar_decisao import registrar_decisao
 from .dominio import LIMITE_ID
 
@@ -83,6 +84,7 @@ def aprovar_lote(conn, ids, sindico_id):
                     conn.rollback()
                     raise HTTPException(status_code=409, detail="Falha ao registrar decisão do lote")
                 avisar_responsavel(conn, "aprovacao_lote", oid, responsavel)
+                avisar_morador(conn, oid, resultado["registroId"], "assumido")
         conn.commit()
         aprovados = [r[0] for r in linhas]
         return {"ok": True, "aprovadas": len(aprovados), "aprovados": aprovados, "quantidade": len(aprovados)}
