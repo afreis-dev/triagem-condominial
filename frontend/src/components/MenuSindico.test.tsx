@@ -28,7 +28,7 @@ it("mostra o nome do síndico e encerra a sessão pelo menu", async () => {
     </QueryClientProvider>,
   );
 
-  fireEvent.keyDown(screen.getByRole("button", { name: "Síndica Ana" }), { key: "ArrowDown" });
+  fireEvent.keyDown(screen.getByRole("button", { name: "Menu do síndico" }), { key: "ArrowDown" });
   fireEvent.click(await screen.findByRole("menuitem", { name: "Sair" }));
 
   await waitFor(() => expect(sair).toHaveBeenCalledOnce());

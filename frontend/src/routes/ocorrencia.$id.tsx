@@ -108,12 +108,12 @@ function OcorrenciaPage() {
   const contato = detalhe.data?.contatoResponsavel ?? delegacao?.contato;
   const linkAvisoWhatsapp = contato?.temCelular
     ? montarLinkAvisoWhatsapp({
-        celular: contato.celular,
-        condominio: o.condominioNome ?? nomeCondominio(o.condominioId),
-        local: o.local,
-        descricao: o.descricao,
-        protocolo: o.protocolo,
-      })
+      celular: contato.celular,
+      condominio: o.condominioNome ?? nomeCondominio(o.condominioId),
+      local: o.local,
+      descricao: o.descricao,
+      protocolo: o.protocolo,
+    })
     : null;
 
   async function concluir(ocorrencia: Ocorrencia) {
@@ -135,36 +135,48 @@ function OcorrenciaPage() {
 
   return (
     <div className="min-h-screen pb-12 max-md:pb-24">
-      <header className="sticky top-0 z-20 border-b bg-surface/95 shadow-bar backdrop-blur supports-[backdrop-filter]:bg-surface/80">
-        <div className="mx-auto flex max-w-3xl items-center gap-2 px-2 py-2.5 sm:px-6">
-          <Button asChild variant="ghost" size="icon" className="size-10 shrink-0 max-md:size-11">
-            <Link to="/fila" aria-label="Voltar para a fila">
-              <ArrowLeft className="size-5" />
-            </Link>
-          </Button>
-          <div className="min-w-0 flex-1">
-            <p className="text-sm font-semibold leading-tight sm:truncate">
-              {o.condominioNome ?? nomeCondominio(o.condominioId)}
-            </p>
-            <div className="mt-1 flex items-center gap-2">
-              <span className="font-mono text-[11px] text-muted-foreground">{o.protocolo}</span>
-              <PriorityBadge prioridade={o.prioridade} />
+      <header className="relative overflow-hidden border-b bg-surface">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0"
+          style={{
+            backgroundImage: "url(/padrao.jpg)",
+            backgroundSize: "cover",
+            backgroundPosition: "center",
+            backgroundRepeat: "no-repeat",
+          }}
+        />
+        <div className="relative z-10 mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6">
+          <div className="flex min-w-0 items-center gap-3">
+            <Button asChild variant="outline" size="icon" aria-label="Voltar para a fila">
+              <Link to="/fila">
+                <ArrowLeft className="size-4" aria-hidden />
+              </Link>
+            </Button>
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold">
+                {o.condominioNome ?? nomeCondominio(o.condominioId)}
+              </p>
+              <p className="font-mono text-xs text-muted-foreground">{o.protocolo}</p>
             </div>
           </div>
-          {podeConcluir(o) && (
-            <NoPolegar ativo={!delegacao}>
-              <Button
-                variant={celular && linkAvisoWhatsapp ? "outline" : "default"}
-                className="h-10 shrink-0"
-                disabled={conclusao.isPending}
-                onClick={() => setConfirmarConclusao(true)}
-              >
-                <CheckCheck />
-                {conclusao.isPending ? "Concluindo…" : "Concluir"}
-              </Button>
-            </NoPolegar>
-          )}
-          <MenuSindico />
+          <div className="flex shrink-0 items-center gap-2">
+            <PriorityBadge prioridade={o.prioridade} />
+            {podeConcluir(o) && (
+              <NoPolegar ativo={!delegacao}>
+                <Button
+                  variant={celular && linkAvisoWhatsapp ? "outline" : "default"}
+                  className="h-10 shrink-0"
+                  disabled={conclusao.isPending}
+                  onClick={() => setConfirmarConclusao(true)}
+                >
+                  <CheckCheck />
+                  {conclusao.isPending ? "Concluindo…" : "Concluir"}
+                </Button>
+              </NoPolegar>
+            )}
+            <MenuSindico />
+          </div>
         </div>
       </header>
 
@@ -199,7 +211,7 @@ function OcorrenciaPage() {
               {o.fonte === "ia" ? "Sugerido pelo sistema (IA)" : "Classificado por regras"}
             </p>
           )}
-          <ul className="grid gap-1.5 text-[15px]">
+          <ul className="grid gap-1.5 text-sm">
             {porQueEstaAqui(o).map((r) => (
               <li key={r} className="flex gap-2">
                 <span aria-hidden className="mt-2 size-1.5 shrink-0 rounded-full bg-primary" />
@@ -306,9 +318,6 @@ function OcorrenciaPage() {
                 <NoPolegar>
                   <Button asChild>
                     <a href={linkAvisoWhatsapp} target="_blank" rel="noopener noreferrer">
-                      <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor">
-                        <path d="M12.04 2a9.91 9.91 0 0 0-8.59 14.85L2 22l5.27-1.38A9.96 9.96 0 1 0 12.04 2Zm0 18.24a8.26 8.26 0 0 1-4.21-1.15l-.3-.18-3.13.82.84-3.05-.2-.31a8.28 8.28 0 1 1 7 3.87Zm4.54-6.18c-.25-.12-1.47-.72-1.7-.81-.23-.08-.4-.12-.56.13-.17.24-.65.81-.8.98-.14.16-.29.18-.54.06-.25-.13-1.05-.39-2-1.24-.74-.66-1.24-1.47-1.38-1.72-.15-.25-.02-.38.11-.51.11-.11.25-.29.37-.44.13-.14.17-.25.25-.42.08-.16.04-.31-.02-.44-.06-.12-.56-1.35-.77-1.84-.2-.49-.41-.42-.56-.43h-.48c-.16 0-.43.06-.66.31-.23.25-.87.85-.87 2.08 0 1.22.89 2.41 1.02 2.57.12.17 1.75 2.68 4.24 3.75.59.26 1.05.41 1.41.52.6.19 1.14.17 1.57.1.48-.07 1.47-.6 1.68-1.18.21-.58.21-1.08.15-1.19-.06-.1-.23-.16-.48-.29Z" />
-                      </svg>
                       Avisar pelo WhatsApp
                     </a>
                   </Button>

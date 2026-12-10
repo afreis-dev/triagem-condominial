@@ -1,6 +1,6 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { UserRound } from "lucide-react";
+import { House } from "lucide-react";
 import { toast } from "sonner";
 import { sair } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
@@ -31,13 +31,18 @@ export function MenuSindico() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" className="shrink-0 max-md:size-11 md:max-w-44">
-          <UserRound className="md:hidden" aria-hidden />
-          <span className="truncate max-md:sr-only">{nome}</span>
+        <Button
+          variant="outline"
+          size="icon"
+          aria-label="Menu do síndico"
+          title={nome}
+          className="shrink-0"
+        >
+          <House className="size-5" aria-hidden />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        <DropdownMenuLabel className="md:hidden">{nome}</DropdownMenuLabel>
+        <DropdownMenuLabel>{nome}</DropdownMenuLabel>
         <DropdownMenuItem onSelect={() => void encerrar()}>Sair</DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

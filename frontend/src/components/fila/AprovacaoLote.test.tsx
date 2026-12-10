@@ -47,7 +47,7 @@ function abrirLote() {
       <AprovacaoLote />
     </QueryClientProvider>,
   );
-  fireEvent.click(screen.getByRole("button", { name: "Aprovação em lote" }));
+  fireEvent.click(screen.getByRole("button", { name: "Aprovar" }));
   return { fetchMock, delegadas };
 }
 
