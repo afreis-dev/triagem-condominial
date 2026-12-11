@@ -11,16 +11,16 @@ def test_busca_so_celular_do_remetente_e_cinco_mais_recentes(conexao, criar_ocor
     outro = criar_ocorrencia()
     fechado = criar_ocorrencia(status="concluida")
     with conexao.cursor() as cur:
-        cur.execute("UPDATE ocorrencias SET celular = '11964421447', criada_em = now() + id * interval '1 minute' WHERE id = ANY(%s)", (ids,))
+        cur.execute("UPDATE ocorrencias SET celular = '11999991234', criada_em = now() + id * interval '1 minute' WHERE id = ANY(%s)", (ids,))
         cur.execute("UPDATE ocorrencias SET celular = '11999999999' WHERE id = %s", (outro,))
-        cur.execute("UPDATE ocorrencias SET celular = '11964421447' WHERE id = %s", (fechado,))
+        cur.execute("UPDATE ocorrencias SET celular = '11999991234' WHERE id = %s", (fechado,))
     conexao.commit()
 
-    encontrados = buscar_chamados("5511964421447", conexao)
+    encontrados = buscar_chamados("5511999991234", conexao)
     assert [item["id"] for item in encontrados] == list(reversed(ids[-5:]))
-    assert buscar_chamados("5511964421447", conexao, f"TS-{ids[0]:06d}")[0]["id"] == ids[0]
+    assert buscar_chamados("5511999991234", conexao, f"TS-{ids[0]:06d}")[0]["id"] == ids[0]
     assert buscar_chamados("5511999999999", conexao, f"TS-{ids[0]:06d}") == []
-    assert buscar_chamados("5511964421447", conexao, f"TS-{fechado:06d}") == []
+    assert buscar_chamados("5511999991234", conexao, f"TS-{fechado:06d}") == []
     assert buscar_chamados("5511999999999", conexao)[0]["id"] == outro
     assert buscar_chamados("5511888888888", conexao) == []
 
@@ -30,7 +30,7 @@ def test_assumido_e_resolvido_geram_avisos_sem_alterar_estado_por_falha(conexao,
 
     oid = criar_ocorrencia()
     with conexao.cursor() as cur:
-        cur.execute("UPDATE ocorrencias SET celular = '11964421447' WHERE id = %s", (oid,))
+        cur.execute("UPDATE ocorrencias SET celular = '11999991234' WHERE id = %s", (oid,))
     decisao = registrar_decisao({"tipo": "acao", "ocorrenciaId": oid, "quemDecidiu": "sindico", "acao": "eu_mesmo"}, conexao)
     with conexao.cursor() as cur:
         cur.execute("UPDATE ocorrencias SET status = 'em_andamento' WHERE id = %s", (oid,))
