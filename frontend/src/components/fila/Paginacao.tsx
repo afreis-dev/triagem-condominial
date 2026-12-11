@@ -17,20 +17,23 @@ export function Paginacao({
       <Button
         variant="outline"
         size="sm"
-        className="h-9 bg-card px-2.5"
+        className="h-9 bg-card px-2.5 max-sm:flex-1"
         disabled={pagina <= 1}
         onClick={() => onChange(pagina - 1)}
       >
         <ChevronLeft />
         Anterior
       </Button>
+      <span className="shrink-0 px-2 font-mono text-sm sm:hidden">
+        {pagina} de {totalPaginas}
+      </span>
       {paginas.map((p) => (
         <Button
           key={p}
           variant={p === pagina ? "default" : "outline"}
           size="icon"
           aria-current={p === pagina ? "page" : undefined}
-          className={cn("size-9 font-mono", p !== pagina && "bg-card")}
+          className={cn("size-9 font-mono max-sm:hidden", p !== pagina && "bg-card")}
           onClick={() => onChange(p)}
         >
           {p}
@@ -39,7 +42,7 @@ export function Paginacao({
       <Button
         variant="outline"
         size="sm"
-        className="h-9 bg-card px-2.5"
+        className="h-9 bg-card px-2.5 max-sm:flex-1"
         disabled={pagina >= totalPaginas}
         onClick={() => onChange(pagina + 1)}
       >

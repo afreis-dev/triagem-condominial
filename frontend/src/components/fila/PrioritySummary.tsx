@@ -4,7 +4,7 @@ import { PRIORIDADES, type Prioridade } from "@/lib/ocorrencias";
 import { PriorityBadge } from "./PriorityBadge";
 
 const tile = cva(
-  "group flex min-w-0 flex-col items-start gap-1 rounded-lg border px-3 py-2.5 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+  "group flex min-w-0 flex-col items-start gap-1 rounded-lg border px-3 py-2.5 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:items-center max-sm:px-1",
   {
     variants: {
       prioridade: {
@@ -42,7 +42,7 @@ export function PrioritySummary({
             onClick={() => onSelect(ativo ? undefined : p.id)}
             className={tile({ prioridade: p.id, ativo })}
           >
-            <PriorityBadge prioridade={p.id} />
+            <PriorityBadge prioridade={p.id} className="max-sm:px-1.5 max-sm:tracking-normal" />
             <span className="font-mono text-2xl font-semibold leading-none tabular-nums">
               {contagem[p.id]}
             </span>

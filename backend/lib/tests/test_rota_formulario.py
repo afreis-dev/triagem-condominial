@@ -1,4 +1,5 @@
 import pytest
+import requests
 
 try:
     from fastapi.testclient import TestClient
@@ -6,6 +7,7 @@ except RuntimeError:
     pytest.skip("instale o httpx2 para testar a rota", allow_module_level=True)
 
 import lib.salvar_ocorrencia as modulo  # noqa: E402
+from lib.whatsapp import enviar_mensagem_whatsapp
 import main  # noqa: E402
 
 CORPO = {
@@ -53,9 +55,9 @@ def test_a_ocorrencia_ja_esta_no_banco_quando_a_classificacao_roda(
     classificar = modulo.classificar
     vistas = []
 
-    def espiar(texto):
+    def espiar(texto, *args, **kwargs):
         vistas.append(contar_confirmadas())
-        return classificar(texto)
+        return classificar(texto, *args, **kwargs)
 
     monkeypatch.setattr(modulo, "classificar", espiar)
     resposta = enviar(cliente)
@@ -67,3 +69,21 @@ def test_a_ocorrencia_ja_esta_no_banco_quando_a_classificacao_roda(
 def test_formulario_sem_apartamento_nao_grava(cliente, condominio, contar_confirmadas):
     assert enviar(cliente, apartamento="").json() == {"ok": False, "erros": {"apartamento": "Informe o apartamento"}}
     assert contar_confirmadas() == 0
+
+
+def test_falha_do_whatsapp_nao_impede_formulario(cliente, condominio, monkeypatch):
+    monkeypatch.setenv("EVOLUTION_API_URL", "http://localhost:8081")
+    monkeypatch.setenv("EVOLUTION_INSTANCE", "Teste")
+    monkeypatch.setenv("EVOLUTION_API_KEY", "chave-de-teste")
+    monkeypatch.setenv("EVOLUTION_TIMEOUT", "5")
+    chamadas = []
+
+    def falhar_envio(*args, **kwargs):
+        chamadas.append(1)
+        raise requests.Timeout()
+
+    monkeypatch.setattr(requests, "post", falhar_envio)
+
+    assert enviar_mensagem_whatsapp({"destinatario": "5511999999999", "texto": "Teste"})["ok"] is False
+    assert chamadas == [1]
+    assert enviar(cliente).status_code == 201

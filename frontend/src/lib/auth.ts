@@ -36,6 +36,7 @@ export async function obterSindico(): Promise<Sindico> {
   const resposta = await fetch(`${API_URL}/auth/me`, {
     credentials: "include",
     cache: "no-store",
+    headers: { "X-Requested-With": "XMLHttpRequest" }
   });
   if (!resposta.ok) {
     limparSessao();

@@ -1,3 +1,9 @@
+from lib.palavras_sugeridas import (
+    sugerir_palavra_risco,
+    aprovar_palavra_sugerida,
+    listar_sugeridas,
+)
+
 from dotenv import load_dotenv
 load_dotenv()
 
@@ -17,6 +23,7 @@ from lib.salvar_ocorrencia import salvar_ocorrencia
 from lib.concluir_ocorrencia import concluir_ocorrencia
 from lib.notificacoes import avisar_responsavel
 from lib.celular_responsavel import confirmar_celular
+from lib.avisos_morador import avisar_morador
 from lib.auth import criar_token, verificar_senha
 from lib.auth_deps import COOKIE_SESSAO, sindico_autenticado, sindico_com_csrf, verificar_acesso_ocorrencia
 from rotas.fila import rota_listar_fila
@@ -217,6 +224,60 @@ def rota_aprovar_lote(payload: dict, sindico=Depends(sindico_com_csrf)):
     finally:
         conn.close()
 
+# H19 - Palavras de risco sugeridas
+class SugerirPalavraBody(BaseModel):
+    palavra: str = Field(max_length=100)
+
+@app.post("/condominios/{condominio_id}/palavras-risco-sugeridas", status_code=201)
+def rota_sugerir_palavra(condominio_id: int, body: SugerirPalavraBody, sindico=Depends(sindico_com_csrf)):
+    with closing(conectar()) as conn, conn:
+        with conn.cursor() as cursor:
+            cursor.execute(
+                "SELECT 1 FROM condominios WHERE id = %s AND sindico_id = %s",
+                (condominio_id, sindico["id"]),
+            )
+            if cursor.fetchone() is None:
+                raise HTTPException(status_code=403, detail="Condomínio fora da sua carteira")
+        resultado = sugerir_palavra_risco(conn, condominio_id, body.palavra, sindico["id"])
+    if not resultado["ok"]:
+        raise HTTPException(status_code=422, detail=resultado["erros"])
+    return resultado
+
+@app.get("/condominios/{condominio_id}/palavras-risco-sugeridas")
+def rota_listar_sugeridas(condominio_id: int, sindico=Depends(sindico_com_csrf)):
+    with closing(conectar()) as conn:
+        with conn.cursor() as cursor:
+            cursor.execute(
+                "SELECT 1 FROM condominios WHERE id = %s AND sindico_id = %s",
+                (condominio_id, sindico["id"]),
+            )
+            if cursor.fetchone() is None:
+                raise HTTPException(status_code=403, detail="Condomínio fora da sua carteira")
+        return {"ok": True, "sugeridas": listar_sugeridas(conn, condominio_id)}
+
+@app.post("/palavras-risco-sugeridas/{id}/aprovar")
+def rota_aprovar_sugerida(id: int, sindico=Depends(sindico_autenticado)):
+    with closing(conectar()) as conn, conn:
+        with conn.cursor() as cursor:
+            cursor.execute(
+                "SELECT condominio_id FROM palavras_risco_sugeridas WHERE id = %s",
+                (id,),
+            )
+            linha = cursor.fetchone()
+            if linha is None:
+                raise HTTPException(status_code=404, detail="Sugestão não encontrada")
+            condominio_id = linha[0]
+            cursor.execute(
+                "SELECT 1 FROM condominios WHERE id = %s AND sindico_id = %s",
+                (condominio_id, sindico["id"]),
+            )
+            if cursor.fetchone() is None:
+                raise HTTPException(status_code=403, detail="Condomínio fora da sua carteira")
+            resultado = aprovar_palavra_sugerida(conn, id, condominio_id)
+    if not resultado["ok"]:
+        raise HTTPException(status_code=422, detail=resultado["erros"])
+    return resultado
+
 @app.post("/ocorrencias/desfazer-lote")
 def rota_desfazer_lote(payload: dict, sindico=Depends(sindico_com_csrf)):
     conn = conectar()
@@ -301,14 +362,18 @@ def listar_decisoes(id: int, sindico=Depends(sindico_autenticado)):
         return buscar_decisoes(id, conn)
 
 # Endpoint - H13
+class ConclusaoBody(BaseModel):
+    nota: str = Field(default="", max_length=500)
+
+
 @app.patch("/api/ocorrencias/{id}/concluir")
 @app.patch("/ocorrencias/{id}/concluir")
-def concluir(id: int, sindico=Depends(sindico_com_csrf)):
+def concluir(id: int, body: ConclusaoBody | None = None, sindico=Depends(sindico_com_csrf)):
     with closing(conectar()) as conn, conn:
         with conn.cursor() as cursor:
             verificar_acesso_ocorrencia(cursor, id, sindico["id"])
 
-        resultado = concluir_ocorrencia(id, conexao=conn)
+        resultado = concluir_ocorrencia(id, conexao=conn, **({"nota": body.nota} if body else {}))
 
     if resultado["ok"]:
         return resultado
@@ -395,6 +460,7 @@ def confirmar_acao(
             cursor.execute("UPDATE ocorrencias SET status = 'em_andamento' WHERE id = %s", (id,))
             if decisao.acao == "delegar":
                 avisar_responsavel(conn, "ocorrencia_delegada", id, decisao.responsavel)
+            avisar_morador(conn, id, resultado["registroId"], "assumido")
 
             contato = (
                 _contato_responsavel(cursor, condominio_id, decisao.responsavel)
@@ -406,6 +472,19 @@ def confirmar_acao(
             "marcaAcao": marca_acao(decisao.acao, decisao.responsavel, decisao.dataAgendada),
             "contatoResponsavel": contato}
 
+def _ultima_prioridade_do_sindico(cursor, ocorrencia_id):
+    """Devolve a prioridade da última confirmação ou mudança do síndico, ou None se ainda não houve."""
+    cursor.execute(
+        """
+        SELECT prioridade_final FROM registros_decisao
+        WHERE ocorrencia_id = %s AND tipo IN ('prioridade_confirmada', 'prioridade_alterada')
+        ORDER BY data_hora DESC, id DESC LIMIT 1
+        """,
+        (ocorrencia_id,),
+    )
+    linha = cursor.fetchone()
+    return linha[0] if linha else None
+
 # H10
 @app.patch("/ocorrencias/{id}/prioridade")
 def alterar_prioridade(id: int, body: PrioridadeBody, sindico=Depends(sindico_com_csrf)):
@@ -413,6 +492,8 @@ def alterar_prioridade(id: int, body: PrioridadeBody, sindico=Depends(sindico_co
         ocorrencia = _ocorrencia_da_carteira(cursor, id, sindico["id"], bloquear=True)
         if ocorrencia["status"] == "concluida":
             raise HTTPException(status_code=409, detail="A ocorrência está concluída")
+        if _ultima_prioridade_do_sindico(cursor, id) == body.prioridade == ocorrencia["prioridade"]:
+            return {"id": id, "prioridade": body.prioridade}
         sugerida = ocorrencia["prioridadeSugerida"]
         alterada = body.prioridade != sugerida or (
             ocorrencia["travada"] and body.prioridade != "urgente"

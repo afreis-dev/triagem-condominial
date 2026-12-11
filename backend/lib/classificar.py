@@ -2,9 +2,11 @@ import re
 import unicodedata
 
 try:
+    from .aprendizado import ajustar_por_aprendizado
     from .classificar_ia import classificar_com_ia
     from .regras import REGRAS
 except ImportError:
+    from aprendizado import ajustar_por_aprendizado
     from classificar_ia import classificar_com_ia
     from regras import REGRAS
 
@@ -40,25 +42,19 @@ EXIBICAO_RISCO = {
 
 ORDEM = {"urgente": 4, "alta": 3, "normal": 2, "baixa": 1}
 
-
 def normalizar(texto):
-    """Devolve o texto em minúsculas, sem acento e sem pontuação. Se não for texto, devolve vazio."""
     if not isinstance(texto, str):
         return ""
     decomposto = unicodedata.normalize("NFKD", texto.lower())
     sem_acento = "".join(c for c in decomposto if not unicodedata.combining(c))
     return re.sub(r"[^a-z0-9]+", " ", sem_acento).strip()
 
-
 REGRAS_NORMALIZADAS = tuple((tuple(normalizar(palavra) for palavra in regra.palavras), regra) for regra in REGRAS)
 
-
 def _aparece(palavra, texto):
-    """Diz se a palavra aparece inteira no texto já padronizado."""
     return f" {palavra} " in f" {texto} "
 
-def classificar_por_regras(texto):
-    """Acha a regra do PO de maior prioridade, aplica a trava de risco e, sem regra, devolve não reconhecida."""
+def classificar_por_regras(texto, condominio_id=None):
     texto_norm = normalizar(texto)
     melhor = None
     for palavras, regra in REGRAS_NORMALIZADAS:
@@ -81,7 +77,7 @@ def classificar_por_regras(texto):
             "travada": False,
             "palavraDeRisco": None,
         }
-    palavra = _palavra_risco(texto_norm)
+    palavra = _palavra_risco(texto_norm, condominio_id=condominio_id)
     if palavra:
         exibicao = EXIBICAO_RISCO.get(palavra, palavra)
         melhor["prioridade"] = "urgente"
@@ -94,16 +90,14 @@ def classificar_por_regras(texto):
                 melhor["categoria"] = "seguranca_acesso"
             else:
                 melhor["categoria"] = "manutencao"
-
     melhor["responsavelSugerido"] = melhor["responsavel"]
     melhor["responsavel_sugerido"] = melhor["responsavel"]
     melhor["palavra_de_risco"] = melhor["palavraDeRisco"]
     melhor["fonte"] = "regras"
     return melhor
 
-
-def aplicarTravaDeRisco(texto, resultado):
-    palavra = _palavra_risco(normalizar(texto))
+def aplicarTravaDeRisco(texto, resultado, condominio_id=None):
+    palavra = _palavra_risco(normalizar(texto), condominio_id=condominio_id)
     if palavra:
         exibicao = EXIBICAO_RISCO.get(palavra, palavra)
         resultado["prioridade"] = "urgente"
@@ -117,18 +111,18 @@ def aplicarTravaDeRisco(texto, resultado):
     return resultado
 
 
-def classificar(texto):
-    """Pede a classificação à IA, se estiver ligada, e usa as regras se ela falhar. A trava de risco roda por último."""
+def classificar(texto, condominio_id=None, conexao=None):
+    """Pede a classificação à IA, se estiver ligada, e usa as regras se ela falhar."""
     resultado = classificar_com_ia(texto)
     if resultado is None:
-        return classificar_por_regras(texto)
-    resultado = aplicarTravaDeRisco(texto, resultado)
+        return classificar_por_regras(texto, condominio_id=condominio_id)
+    resultado = ajustar_por_aprendizado(texto, resultado, condominio_id, conexao)
+    resultado = aplicarTravaDeRisco(texto, resultado, condominio_id=condominio_id)
     if resultado["travada"] and resultado["categoria"] == "nao_reconhecida":
-        resultado["categoria"] = classificar_por_regras(texto)["categoria"]
+        resultado["categoria"] = classificar_por_regras(texto, condominio_id=condominio_id)["categoria"]
     return resultado
 
-def buscarPalavrasDeRisco(conexao=None):
-    """Lê as palavras do banco. Sem redeploy: inseriu no banco, já trava."""
+def buscarPalavrasDeRisco(conexao=None, condominio_id=None):
     try:
         if conexao is None:
             from .conexao import conectar
@@ -141,7 +135,12 @@ def buscarPalavrasDeRisco(conexao=None):
             with conn.cursor() as cur:
                 cur.execute("SELECT palavra FROM palavras_risco ORDER BY LENGTH(palavra) DESC, ordem")
                 rows = [r[0] for r in cur.fetchall()]
-            # guarda o original com acento pra exibir "vazamento de gás"
+                if condominio_id is not None:
+                    cur.execute(
+                        "SELECT palavra FROM palavras_risco_sugeridas WHERE condominio_id = %s AND status = 'aprovada'",
+                        (condominio_id,),
+                    )
+                    rows += [r[0] for r in cur.fetchall()]
             for original in rows:
                 EXIBICAO_RISCO.setdefault(normalizar(original), original)
             palavras = [normalizar(r) for r in rows]
@@ -152,10 +151,9 @@ def buscarPalavrasDeRisco(conexao=None):
     except Exception:
         return list(PALAVRAS_RISCO)
 
-def _palavra_risco(texto_norm, palavras=None):
+def _palavra_risco(texto_norm, palavras=None, condominio_id=None):
     if palavras is None:
-        palavras = buscarPalavrasDeRisco()
-
+        palavras = buscarPalavrasDeRisco(condominio_id=condominio_id)
     palavras = sorted(palavras, key=len, reverse=True)
     if "fumaca de cigarro" in texto_norm:
         texto_sem_excecao = texto_norm.replace("fumaca de cigarro", "")

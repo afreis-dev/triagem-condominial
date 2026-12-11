@@ -30,7 +30,7 @@ afterEach(() => {
 it("Atualizar mostra a fonte das regras e coloca a ocorrência para revisão acima da urgente", async () => {
   vi.spyOn(Route, "useSearch").mockReturnValue({});
   vi.spyOn(Route, "useNavigate").mockReturnValue(vi.fn());
-  const fetchMock = vi.fn()
+  const filaMock = vi.fn()
     .mockResolvedValueOnce(Response.json({ ok: true, ocorrencias: [] }))
     .mockResolvedValueOnce(Response.json({
       ok: true,
@@ -58,6 +58,9 @@ it("Atualizar mostra a fonte das regras e coloca a ocorrência para revisão aci
         criadaEm: "2026-11-19T10:01:00+00:00",
       }],
     }));
+  const fetchMock = vi.fn((url: string) => url.endsWith("/auth/me")
+    ? Promise.resolve(Response.json({ nome: "Ana" }))
+    : filaMock());
   vi.stubGlobal("fetch", fetchMock);
   const Fila = Route.options.component!;
   render(
@@ -78,6 +81,7 @@ it("Atualizar mostra a fonte das regras e coloca a ocorrência para revisão aci
   expect(within(revisao).getByText(/não classificada, revisar/)).toBeTruthy();
   expect(within(revisao).queryByText("Normal")).toBeNull();
   expect(revisao.compareDocumentPosition(urgente) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  expect(screen.getByRole("tab", { name: "Nova 2" })).toBeTruthy();
-  expect(fetchMock).toHaveBeenCalledTimes(2);
+  expect(screen.getByRole("tab", { name: "Nova" })).toBeTruthy();
+  expect(screen.getByText("2 chamados")).toBeTruthy();
+  expect(filaMock).toHaveBeenCalledTimes(2);
 });

@@ -544,6 +544,7 @@ def test_concluir_do_proprio_sindico_deve_ser_permitido(cliente, monkeypatch):
     resposta = api.patch(
         "/api/ocorrencias/1/concluir",
         headers=cabecalhos(7),
+        json={"nota": "Troquei a lâmpada"},
     )
 
     assert resposta.status_code == 200
@@ -551,7 +552,7 @@ def test_concluir_do_proprio_sindico_deve_ser_permitido(cliente, monkeypatch):
 
     # Confirma que a mesma conexão foi reutilizada
     concluir_mock.assert_called_once_with(
-        1, conexao=modulo.conectar.return_value
+        1, conexao=modulo.conectar.return_value, nota="Troquei a lâmpada"
     ) if isinstance(modulo.conectar, MagicMock) else None
 
     assert concluir_mock.call_count == 1
@@ -647,10 +648,11 @@ def test_registrar_acao_do_proprio_sindico_deve_ser_permitido(
         (3, "zelador", "nova"),
     ]
 
-    registrar_mock = MagicMock(return_value={"ok": True})
+    registrar_mock = MagicMock(return_value={"ok": True, "registroId": 123})
     monkeypatch.setattr(
         modulo, "registrar_decisao", registrar_mock
     )
+    monkeypatch.setattr(modulo, "avisar_morador", MagicMock())
 
     resposta = api.post(
         "/ocorrencias/1/acoes",

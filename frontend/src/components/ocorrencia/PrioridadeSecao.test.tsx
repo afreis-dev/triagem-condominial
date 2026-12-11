@@ -16,13 +16,13 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function abrir() {
+function abrir(aoConfirmar = vi.fn()) {
   const ocorrencia = OCORRENCIAS.find((o) => o.id === 5)!;
   const fetchApi = vi.fn().mockResolvedValue(new Response(null, { status: 200 }));
   vi.stubGlobal("fetch", fetchApi);
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <PrioridadeSecao ocorrencia={ocorrencia} demonstracao={false} />
+      <PrioridadeSecao ocorrencia={ocorrencia} demonstracao={false} aoConfirmar={aoConfirmar} />
     </QueryClientProvider>,
   );
   return fetchApi;
@@ -58,4 +58,44 @@ it("avisa sobre gás e impede o envio até receber um motivo", async () => {
   expect(JSON.parse(fetchApi.mock.calls[0]![1].body)).toEqual({
     prioridade: "normal", motivo: "Vistoria concluída",
   });
+});
+
+it("leva para o motivo que faltou e só avisa a tela depois de confirmar", async () => {
+  const aoConfirmar = vi.fn();
+  abrir(aoConfirmar);
+  fireEvent.click(screen.getByRole("radio", { name: "Normal" }));
+  fireEvent.click(screen.getByRole("button", { name: "Confirmar prioridade" }));
+  const motivo = screen.getByRole("textbox", { name: /Motivo da mudança/ });
+  expect(motivo).toHaveFocus();
+  expect(aoConfirmar).not.toHaveBeenCalled();
+
+  fireEvent.change(motivo, { target: { value: "Vistoria concluída" } });
+  fireEvent.click(screen.getByRole("button", { name: "Confirmar prioridade" }));
+  await waitFor(() => expect(aoConfirmar).toHaveBeenCalledOnce());
+});
+
+it("depois de confirmar, só deixa confirmar de novo se escolher outra prioridade", async () => {
+  const fetchApi = abrir();
+  fireEvent.click(screen.getByRole("button", { name: "Confirmar urgente" }));
+  const confirmada = await screen.findByRole("button", { name: "Prioridade confirmada" });
+  expect(confirmada).toBeDisabled();
+  fireEvent.click(confirmada);
+  expect(fetchApi).toHaveBeenCalledOnce();
+
+  fireEvent.click(screen.getByRole("radio", { name: "Alta" }));
+  expect(screen.getByRole("button", { name: "Confirmar prioridade" })).toBeEnabled();
+});
+
+it("depois de mudar a prioridade, esconde o motivo e não deixa mandar de novo", async () => {
+  const fetchApi = abrir();
+  fireEvent.click(screen.getByRole("radio", { name: "Normal" }));
+  fireEvent.change(screen.getByRole("textbox", { name: /Motivo da mudança/ }), {
+    target: { value: "Vistoria concluída" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Confirmar prioridade" }));
+
+  expect(await screen.findByRole("button", { name: "Prioridade confirmada" })).toBeDisabled();
+  expect(screen.queryByRole("textbox", { name: /Motivo da mudança/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Cancelar" })).toBeNull();
+  expect(fetchApi).toHaveBeenCalledOnce();
 });

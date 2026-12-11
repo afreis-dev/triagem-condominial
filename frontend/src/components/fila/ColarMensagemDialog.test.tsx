@@ -24,7 +24,7 @@ async function abrirPainel() {
       <ColarMensagemDialog aoSalvar={aoSalvar} />
     </QueryClientProvider>,
   );
-  fireEvent.click(screen.getByRole("button", { name: "Colar mensagem" }));
+  fireEvent.click(screen.getByRole("button", { name: "Inserir" }));
   await screen.findByRole("option", { name: "Vista Verde" });
   return { fetchMock, aoSalvar };
 }
@@ -60,4 +60,12 @@ it("shows the required condominium error and skips the save request", async () =
   expect(screen.getByRole("alert").textContent).toBe("Escolha o condomínio");
   expect(fetchMock).toHaveBeenCalledTimes(1);
   expect(aoSalvar).not.toHaveBeenCalled();
+});
+
+it("keeps the phone at 11 digits while typing", async () => {
+  await abrirPainel();
+  const celular = screen.getByRole<HTMLInputElement>("textbox", { name: "Celular (opcional)" });
+  fireEvent.change(celular, { target: { value: "11912345678" } });
+  fireEvent.change(celular, { target: { value: `${celular.value}9` } });
+  expect(celular.value).toBe("(11) 91234-5678");
 });
