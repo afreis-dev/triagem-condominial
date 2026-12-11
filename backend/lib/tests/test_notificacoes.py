@@ -8,6 +8,7 @@ import enviar_notificacoes
 import main
 from lib import auth_deps, notificacoes
 from lib.auth import criar_token, token_csrf
+from lib.celular_responsavel import formatar_celular
 from lib.concluir_ocorrencia import concluir_ocorrencia
 from lib.notificacoes import _apresentacao, _mensagem, _numero, avisar_responsavel, enfileirar_notificacao, enviar_proxima
 from lib.registrar_decisao import buscar_decisoes, registrar_decisao
@@ -198,6 +199,92 @@ def test_celular_novo_recebe_a_apresentacao_de_novo(conexao, condominio, equipe,
     assert whatsapp.mensagens[2][1].startswith("Olá, Novo Zelador!")
 
 
+@pytest.mark.parametrize("vazio", [None, "   "])
+def test_delegar_traz_o_celular_cadastrado_de_cada_responsavel(conexao, sindico, condominio, equipe, api, vazio):
+    with conexao.cursor() as cur:
+        cur.execute("UPDATE responsaveis SET celular = %s WHERE id = %s", (vazio, equipe["portaria"]))
+    conexao.commit()
+    oid = _ocorrencia(conexao, condominio)
+
+    resposta = api.get(f"/ocorrencias/{oid}/responsaveis", headers=_headers(sindico))
+    assert resposta.status_code == 200, resposta.text
+    assert resposta.json() == {
+        "responsaveis": ["portaria", "zelador"],
+        "responsavelSugerido": "zelador",
+        "celulares": {"portaria": None, "zelador": "(19) 90000-0001"},
+    }
+
+
+def test_celular_novo_no_delegar_fica_no_cadastro_e_recebe_o_aviso(conexao, sindico, condominio, equipe, whatsapp, api):
+    headers = _headers(sindico)
+    oid = _ocorrencia(conexao, condominio)
+    resposta = api.post(
+        f"/ocorrencias/{oid}/acoes",
+        json={"acao": "delegar", "responsavel": "zelador", "celular": "19 98888-7777"},
+        headers=headers,
+    )
+    assert resposta.status_code == 201, resposta.text
+    assert resposta.json()["contatoResponsavel"]["celular"] == "(19) 98888-7777"
+
+    assert _enviar_tudo(conexao) == 1
+    assert [numero for numero, _ in whatsapp.mensagens] == ["5519988887777", "5519988887777"]
+    assert whatsapp.mensagens[0][1].startswith("Olá, Zé Zelador!")
+    assert _historico_de_avisos(conexao, oid) == [
+        ("aviso_enviado", "zelador", "Enviado pelo WhatsApp para Zé Zelador (zelador)"),
+    ]
+    proxima = _ocorrencia(conexao, condominio)
+    assert api.get(f"/ocorrencias/{proxima}/responsaveis", headers=headers).json()["celulares"] == {
+        "portaria": "(19) 90000-0002",
+        "zelador": "(19) 98888-7777",
+    }
+
+
+@pytest.mark.parametrize(
+    "cadastrado, celular, erro",
+    [
+        ("(19) 90000-0001", "", "Informe o celular"),
+        ("(19) 90000-0001", "   ", "Informe o celular"),
+        ("(19) 90000-0001", "(19) 9999", "Celular deve ter 10 ou 11 dígitos"),
+        (None, None, "Informe o celular"),
+        ("1234", None, "Celular deve ter 10 ou 11 dígitos"),
+    ],
+)
+def test_delegar_sem_celular_valido_nao_grava_nada(conexao, sindico, condominio, equipe, api, cadastrado, celular, erro):
+    with conexao.cursor() as cur:
+        cur.execute("UPDATE responsaveis SET celular = %s WHERE id = %s", (cadastrado, equipe["zelador"]))
+    conexao.commit()
+    oid = _ocorrencia(conexao, condominio)
+
+    resposta = api.post(
+        f"/ocorrencias/{oid}/acoes",
+        json={"acao": "delegar", "responsavel": "zelador", "celular": celular},
+        headers=_headers(sindico),
+    )
+    assert resposta.status_code == 422
+    assert resposta.json() == {"detail": erro}
+    assert buscar_decisoes(oid, conexao) == []
+    assert _avisos(conexao) == []
+    with conexao.cursor() as cur:
+        cur.execute("SELECT celular FROM responsaveis WHERE id = %s", (equipe["zelador"],))
+        assert cur.fetchone() == (cadastrado,)
+    conexao.commit()
+
+
+@pytest.mark.parametrize(
+    "celular, formatado",
+    [
+        ("19988887777", "(19) 98888-7777"),
+        (" (19) 98888-7777 ", "(19) 98888-7777"),
+        ("19 3333-4444", "(19) 3333-4444"),
+        ("+55 19 98888-7777", None),
+        ("1234", None),
+        (None, None),
+    ],
+)
+def test_celular_do_delegar_fica_no_formato_do_cadastro(celular, formatado):
+    assert formatar_celular(celular) == formatado
+
+
 def test_lote_de_cinco_avisa_cada_responsavel_depois_da_espera(conexao, sindico, condominio, equipe, whatsapp, api):
     papeis = ["zelador", "portaria", "zelador", "portaria", "zelador"]
     ids = [_ocorrencia(conexao, condominio, responsavel=papel) for papel in papeis]
@@ -232,7 +319,10 @@ def test_ocorrencia_sem_decisao_nao_gera_aviso(conexao, condominio, equipe):
     assert _avisos(conexao) == []
 
 
-@pytest.mark.parametrize("corpo", [{"acao": "agendar", "dataAgendada": "2027-01-10"}, {"acao": "eu_mesmo"}])
+@pytest.mark.parametrize(
+    "corpo",
+    [{"acao": "agendar", "dataAgendada": "2027-01-10"}, {"acao": "eu_mesmo"}, {"acao": "eu_mesmo", "celular": ""}],
+)
 def test_agendar_ou_assumir_nao_avisa_ninguem(conexao, sindico, condominio, equipe, api, corpo):
     oid = _ocorrencia(conexao, condominio)
     assert api.post(f"/ocorrencias/{oid}/acoes", json=corpo, headers=_headers(sindico)).status_code == 201

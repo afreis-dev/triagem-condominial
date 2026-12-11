@@ -24,9 +24,11 @@ import {
   type TipoDecisao,
 } from "@/lib/ocorrencias";
 import { atualizarOcorrencia } from "@/lib/ocorrencias-store";
+import { celularParaCampo, erroCelular } from "@/lib/celular-responsavel";
 import { buscarResponsaveis, registrarAcao, type ContatoResponsavel } from "@/lib/h11-api";
 import { cn, mostrarSecao } from "@/lib/utils";
 import { ErroCampo, Secao, campoErro } from "./Secao";
+import { CampoCelular } from "./CampoCelular";
 
 const OPCOES: { id: TipoDecisao; label: string; icone: typeof Users }[] = [
   { id: "delegar", label: "Delegar", icone: Users },
@@ -54,6 +56,8 @@ export function DecisaoSecao({ ocorrencia, idReal, aoRegistrar, aoEscolher }: Pr
   const [tentou, setTentou] = useState(false);
   const [calendarioAberto, setCalendarioAberto] = useState(false);
   const [responsaveisReais, setResponsaveisReais] = useState<string[]>();
+  const [celularesCadastrados, setCelularesCadastrados] = useState<Record<string, string | null>>();
+  const [celularesDigitados, setCelularesDigitados] = useState<Record<string, string>>({});
   const [erroResponsaveis, setErroResponsaveis] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [erroEnvio, setErroEnvio] = useState<string>();
@@ -70,6 +74,7 @@ export function DecisaoSecao({ ocorrencia, idReal, aoRegistrar, aoEscolher }: Pr
           (papel) => !["sindico", "síndico"].includes(papel.trim().toLowerCase()),
         );
         setResponsaveisReais(delegaveis);
+        setCelularesCadastrados(dados.celulares);
         setResponsavel(
           dados.responsavelSugerido && delegaveis.includes(dados.responsavelSugerido)
             ? dados.responsavelSugerido
@@ -82,8 +87,17 @@ export function DecisaoSecao({ ocorrencia, idReal, aoRegistrar, aoEscolher }: Pr
     return () => controller.abort();
   }, [idReal, tipo]);
 
+  const pedeCelular = Boolean(idReal && tipo === "delegar" && responsavel && celularesCadastrados);
+  const celularDoAviso = responsavel
+    ? celularesDigitados[responsavel] ?? celularParaCampo(celularesCadastrados?.[responsavel])
+    : "";
+  const erroDoCelular = pedeCelular ? erroCelular(celularDoAviso) : undefined;
+
   const rascunho: RascunhoDecisao = { tipo, responsavel: responsavel as Responsavel | undefined, data, nota };
-  const todos = validarDecisao(rascunho, dataLocalISO(new Date()));
+  const todos: ErrosDecisao = {
+    ...validarDecisao(rascunho, dataLocalISO(new Date())),
+    ...(erroDoCelular ? { celular: erroDoCelular } : {}),
+  };
   // Past dates are flagged as soon as they are picked; other errors after a submit attempt.
   const erros: ErrosDecisao = tentou ? todos : data && todos.data ? { data: todos.data } : {};
 
@@ -106,7 +120,9 @@ export function DecisaoSecao({ ocorrencia, idReal, aoRegistrar, aoEscolher }: Pr
     if (idReal) {
       setEnviando(true);
       try {
-        const contato = await registrarAcao(idReal, tipo, nota, responsavel, data);
+        const contato = pedeCelular
+          ? await registrarAcao(idReal, tipo, nota, responsavel, data, celularDoAviso)
+          : await registrarAcao(idReal, tipo, nota, responsavel, data);
         toast.success("Decisão registrada");
         aoRegistrar(tipo, contato);
       } catch (erro) {
@@ -198,6 +214,14 @@ export function DecisaoSecao({ ocorrencia, idReal, aoRegistrar, aoEscolher }: Pr
             {erroResponsaveis && <ErroCampo>Não foi possível buscar os responsáveis.</ErroCampo>}
             {responsaveis?.length === 0 && <ErroCampo>Nenhum responsável cadastrado.</ErroCampo>}
             {erros.responsavel && <ErroCampo>{erros.responsavel}</ErroCampo>}
+            {pedeCelular && (
+              <CampoCelular
+                valor={celularDoAviso}
+                erro={erros.celular}
+                desabilitado={enviando}
+                aoMudar={(valor) => setCelularesDigitados((atuais) => ({ ...atuais, [responsavel!]: valor }))}
+              />
+            )}
           </div>
         )}
 

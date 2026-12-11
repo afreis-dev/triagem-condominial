@@ -33,6 +33,66 @@ it("delegates to the suggested person and passes the saved contact", async () =>
   expect(registrarAcao).toHaveBeenCalledWith("42", "delegar", "", "zelador", undefined);
 });
 
+it("preenche o celular cadastrado de quem foi sugerido e manda junto ao delegar", async () => {
+  vi.mocked(buscarResponsaveis).mockResolvedValue({
+    responsaveis: ["zelador", "portaria"],
+    responsavelSugerido: "zelador",
+    celulares: { zelador: "(19) 90000-0001", portaria: null },
+  });
+  vi.mocked(registrarAcao).mockResolvedValue(null);
+  const aoRegistrar = vi.fn();
+  render(<DecisaoSecao idReal="42" aoRegistrar={aoRegistrar} />);
+
+  fireEvent.click(screen.getByRole("radio", { name: "Delegar" }));
+  expect(await screen.findByLabelText(/Telefone de quem vai resolver/)).toHaveValue("(19) 90000-0001");
+  fireEvent.click(screen.getByRole("button", { name: "Confirmar decisão" }));
+
+  await waitFor(() => expect(aoRegistrar).toHaveBeenCalledOnce());
+  expect(registrarAcao).toHaveBeenCalledWith("42", "delegar", "", "zelador", undefined, "(19) 90000-0001");
+});
+
+it("pede o celular de quem não tem número cadastrado e manda o que o síndico digitou", async () => {
+  vi.mocked(buscarResponsaveis).mockResolvedValue({
+    responsaveis: ["zelador", "portaria"],
+    responsavelSugerido: "portaria",
+    celulares: { zelador: "(19) 90000-0001", portaria: null },
+  });
+  vi.mocked(registrarAcao).mockResolvedValue(null);
+  const aoRegistrar = vi.fn();
+  render(<DecisaoSecao idReal="42" aoRegistrar={aoRegistrar} />);
+
+  fireEvent.click(screen.getByRole("radio", { name: "Delegar" }));
+  const campo = await screen.findByLabelText(/Telefone de quem vai resolver/);
+  expect(campo).toHaveValue("");
+  fireEvent.click(screen.getByRole("button", { name: "Confirmar decisão" }));
+  expect(await screen.findByText("Informe o celular")).toBeInTheDocument();
+  expect(registrarAcao).not.toHaveBeenCalled();
+
+  fireEvent.change(campo, { target: { value: "19988887777" } });
+  expect(campo).toHaveValue("(19) 98888-7777");
+  fireEvent.click(screen.getByRole("button", { name: "Confirmar decisão" }));
+
+  await waitFor(() => expect(aoRegistrar).toHaveBeenCalledOnce());
+  expect(registrarAcao).toHaveBeenCalledWith("42", "delegar", "", "portaria", undefined, "(19) 98888-7777");
+});
+
+it("não deixa delegar com o celular incompleto", async () => {
+  vi.mocked(buscarResponsaveis).mockResolvedValue({
+    responsaveis: ["zelador"],
+    responsavelSugerido: "zelador",
+    celulares: { zelador: "(19) 90000-0001" },
+  });
+  render(<DecisaoSecao idReal="42" aoRegistrar={vi.fn()} />);
+
+  fireEvent.click(screen.getByRole("radio", { name: "Delegar" }));
+  const campo = await screen.findByLabelText(/Telefone de quem vai resolver/);
+  fireEvent.change(campo, { target: { value: "(19) 9999" } });
+  fireEvent.click(screen.getByRole("button", { name: "Confirmar decisão" }));
+
+  expect(await screen.findByText("Celular deve ter 10 ou 11 dígitos")).toBeInTheDocument();
+  expect(registrarAcao).not.toHaveBeenCalled();
+});
+
 it("requires a date before scheduling", () => {
   const aoRegistrar = vi.fn();
   render(<DecisaoSecao idReal="42" aoRegistrar={aoRegistrar} />);

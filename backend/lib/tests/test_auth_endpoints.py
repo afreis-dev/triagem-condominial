@@ -415,8 +415,8 @@ def test_responsaveis_do_proprio_sindico_deve_ser_permitido(cliente, monkeypatch
 
     # Responsáveis disponíveis no condomínio
     cursor.fetchall.return_value = [
-        ("sindico",),
-        ("zelador",),
+        ("sindico", None),
+        ("zelador", "(19) 90000-0001"),
     ]
 
     resposta = api.get(
@@ -428,6 +428,7 @@ def test_responsaveis_do_proprio_sindico_deve_ser_permitido(cliente, monkeypatch
     assert resposta.json() == {
         "responsaveis": ["sindico", "zelador"],
         "responsavelSugerido": "zelador",
+        "celulares": {"sindico": None, "zelador": "(19) 90000-0001"},
     }
 
 
