@@ -20,6 +20,7 @@ import {
   type Status,
 } from "@/lib/ocorrencias";
 import { useFilaApi } from "@/lib/fila-api";
+import { requisitarAutenticado } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 
 interface FilaSearch {
@@ -74,11 +75,7 @@ function useNomeSindico() {
     let cancelado = false;
     async function carregar() {
       try {
-        const base = import.meta.env["VITE_API_URL"] as string | undefined;
-        const res = await fetch(`${base ?? ""}/auth/me`, {
-          credentials: "include",
-          headers: { "X-Requested-With": "XMLHttpRequest" },
-        });
+        const res = await requisitarAutenticado("/auth/me");
         if (!res.ok) return;
         const dados = (await res.json()) as {
           nome?: unknown;
@@ -224,7 +221,7 @@ function FilaPage() {
           >
             {STATUS.map((s) => {
               const ativo = s.id === aba;
-              const label = s.id === "nova" ? "Novo" : s.label;
+              const label = s.label;
               return (
                 <button
                   key={s.id}

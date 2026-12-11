@@ -170,9 +170,11 @@ export function useConclusaoApi() {
   const queryClient = useQueryClient();
   const chave = chaveFila();
   return useMutation({
-    mutationFn: async (id: number) => {
+    mutationFn: async ({ id, nota }: { id: number; nota: string }) => {
       const resposta = await requisitarAutenticado(`${URL}/${id}/concluir`, {
         method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ nota }),
       });
       if (!resposta.ok && resposta.status !== 404 && resposta.status !== 409) {
         throw new Error("Não foi possível concluir a ocorrência.");

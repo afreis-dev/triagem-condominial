@@ -23,7 +23,9 @@ export function CartaoOcorrencia({
       )}
     >
       <div className="flex items-start justify-between gap-2">
-        <PriorityBadge prioridade={o.prioridade} />
+        {o.semClassificacao
+          ? <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-semibold">Não classificada</span>
+          : <PriorityBadge prioridade={o.prioridade} />}
         <span className="shrink-0 text-xs text-muted-foreground">
           {tempoDecorrido(o.minutosAtras)}
         </span>
@@ -32,6 +34,12 @@ export function CartaoOcorrencia({
       <h3 className="line-clamp-2 text-base font-semibold leading-snug text-foreground group-hover:text-primary">
         {o.titulo}
       </h3>
+
+      {o.semClassificacao
+        ? <p className="text-xs text-muted-foreground">não classificada, revisar</p>
+        : o.fonte && <p className="text-xs text-muted-foreground">
+            {o.fonte === "ia" ? "Classificado por IA" : "Classificado por regras"}
+          </p>}
 
       <p className="truncate text-sm text-muted-foreground">
         {condominio}

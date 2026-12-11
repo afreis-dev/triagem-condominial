@@ -5,6 +5,7 @@ from contextlib import closing
 
 from lib.conexao import conectar
 from lib.notificacoes import enviar_proxima
+from lib.avisos_morador import enviar_proximo_aviso
 
 INTERVALO = 5
 CONFIGURACAO = ("EVOLUTION_API_URL", "EVOLUTION_INSTANCE", "EVOLUTION_API_KEY")
@@ -13,8 +14,11 @@ CONFIGURACAO = ("EVOLUTION_API_URL", "EVOLUTION_INSTANCE", "EVOLUTION_API_KEY")
 def enviar_pendentes():
     """Envia os avisos pendentes até não sobrar nenhum pronto para sair."""
     with closing(conectar()) as conexao:
-        while enviar_proxima(conexao):
-            pass
+        while True:
+            responsavel = enviar_proxima(conexao)
+            morador = enviar_proximo_aviso(conexao)
+            if not responsavel and not morador:
+                break
 
 
 def main():

@@ -1,10 +1,13 @@
 import hmac
+import logging
 import os
+import re
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse
 
 router = APIRouter()
+registro = logging.getLogger(__name__)
 
 
 def normalizar_mensagem(payload):
@@ -59,6 +62,21 @@ def registrar_mensagem(dados):
     return receber_mensagem_whatsapp(dados)
 
 
+def _chatbot_permitido(whatsapp_id):
+    """O recebimento é livre; respostas automáticas exigem ativação e lista fechada."""
+    if os.getenv("CHATBOT_ATIVO", "").strip().lower() != "true":
+        return False
+    def numero_br(valor):
+        digitos = re.sub(r"\D", "", valor)
+        if len(digitos) in (10, 11):
+            digitos = "55" + digitos
+        return digitos if re.fullmatch(r"55[0-9]{10,11}", digitos) else None
+
+    remetente = numero_br(whatsapp_id)
+    permitidos = {numero_br(item) for item in os.getenv("CHATBOT_NUMEROS_PERMITIDOS", "").split(",")}
+    return remetente is not None and remetente in permitidos
+
+
 @router.post("/integracoes/whatsapp/webhook")
 def webhook_whatsapp(payload: dict, request: Request):
     segredo = os.getenv("WHATSAPP_WEBHOOK_SECRET")
@@ -86,4 +104,12 @@ def webhook_whatsapp(payload: dict, request: Request):
             status_code=503,
             content={"ok": False, "erros": {"persistencia": "Recebimento indisponível"}},
         )
+    if resultado.get("nova") is True and _chatbot_permitido(dados["whatsappId"]):
+        try:
+            from lib.atendimento import atender
+            from lib.whatsapp import enviar_mensagem_whatsapp
+
+            atender(dados, enviar=enviar_mensagem_whatsapp)
+        except Exception:
+            registro.exception("falha ao atender mensagem %s", dados["mensagemId"])
     return resultado

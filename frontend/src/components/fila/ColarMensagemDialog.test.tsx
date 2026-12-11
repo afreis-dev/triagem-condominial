@@ -24,7 +24,7 @@ async function abrirPainel() {
       <ColarMensagemDialog aoSalvar={aoSalvar} />
     </QueryClientProvider>,
   );
-  fireEvent.click(screen.getByRole("button", { name: "Colar mensagem" }));
+  fireEvent.click(screen.getByRole("button", { name: "Inserir" }));
   await screen.findByRole("option", { name: "Vista Verde" });
   return { fetchMock, aoSalvar };
 }

@@ -1,6 +1,7 @@
 from .conexao import conectar
 from .dominio import inteiro
 from .registrar_decisao import registrar_decisao
+from .avisos_morador import avisar_morador
 
 
 def _erro(campo, mensagem):
@@ -13,7 +14,7 @@ def _nao_encontrada():
     return _erro("ocorrenciaId", "Ocorrência não encontrada")
 
 
-def _concluir(conexao, ocorrencia_id, proprio):
+def _concluir(conexao, ocorrencia_id, proprio, nota):
     """Conclui a ocorrência se ela estiver em andamento e registra a conclusão no histórico."""
     with conexao.cursor() as cur:
         cur.execute("SELECT status FROM ocorrencias WHERE id = %s FOR UPDATE", (ocorrencia_id,))
@@ -29,17 +30,18 @@ def _concluir(conexao, ocorrencia_id, proprio):
         )
         concluida_em = cur.fetchone()[0]
     conclusao = registrar_decisao(
-        {"tipo": "conclusao", "ocorrenciaId": ocorrencia_id, "quemDecidiu": "sindico"},
+        {"tipo": "conclusao", "ocorrenciaId": ocorrencia_id, "quemDecidiu": "sindico", "nota": nota},
         conexao=conexao,
     )
     if not conclusao["ok"]:
         raise RuntimeError(f"registro de conclusão recusado: {conclusao['erros']}")
+    avisar_morador(conexao, ocorrencia_id, conclusao["registroId"], "resolvido")
     if proprio:
         conexao.commit()
     return {"ok": True, "ocorrenciaId": ocorrencia_id, "concluidaEm": concluida_em.isoformat()}
 
 
-def concluir_ocorrencia(ocorrencia_id, conexao=None):
+def concluir_ocorrencia(ocorrencia_id, conexao=None, nota=None):
     """Conclui uma ocorrência em andamento, com horário do servidor, e registra a conclusão. Com conexão própria, confirma sozinha."""
     ocorrencia_id = inteiro(ocorrencia_id)
     if ocorrencia_id is None:
@@ -48,7 +50,7 @@ def concluir_ocorrencia(ocorrencia_id, conexao=None):
     if proprio:
         conexao = conectar()
     try:
-        return _concluir(conexao, ocorrencia_id, proprio)
+        return _concluir(conexao, ocorrencia_id, proprio, nota)
     except Exception:
         if proprio:
             conexao.rollback()
