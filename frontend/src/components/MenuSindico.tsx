@@ -1,6 +1,6 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { House } from "lucide-react";
+import { DoorOpen } from "lucide-react";
 import { toast } from "sonner";
 import { sair } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
@@ -38,7 +38,7 @@ export function MenuSindico() {
           title={nome}
           className="shrink-0"
         >
-          <House className="size-5" aria-hidden />
+          <DoorOpen className="size-5" aria-hidden />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">

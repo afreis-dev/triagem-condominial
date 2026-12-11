@@ -227,6 +227,7 @@ def processar_mensagem(mensagem, estado=None, abrir_chamado=None, buscar_condomi
             return _resposta(estado, "pedir_relato", [_texto("Pode me contar o que aconteceu?")])
         estado["nome"] = INICIO
         nome = INICIO
+        intencao = "abrir"
 
     if estado.get("condominio_id") and normalizar(texto) in TROCAR:
         estado["condominio_id"] = None

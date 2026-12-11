@@ -294,6 +294,14 @@ def test_ambiguidade_so_pede_esclarecimento_uma_vez():
     assert quarta["acao"] == "oferecer_opcoes"
 
 
+def test_relato_apos_escolha_de_abrir_nao_volta_a_perguntar_intencao():
+    primeira = processar_mensagem(_msg("preciso de ajuda", "m1"))
+    escolha = processar_mensagem(_msg("1", "m2"), primeira["conversa"])
+    relato = processar_mensagem(_msg("O hall ficou escuro ontem", "m3"), escolha["conversa"])
+    assert relato["acao"] == "perguntar_condominio"
+    assert relato["conversa"]["descricao"] == "O hall ficou escuro ontem"
+
+
 def test_confirmacao_antiga_mantem_significado_do_numero_um():
     abertas = []
     estado = {"nome": "aguardando_confirmacao", "condominio_id": 9,

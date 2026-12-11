@@ -10,7 +10,7 @@ CONSULTA = re.compile(
     r"\b(?:acompanhar|consultar|ver|saber|checar)\b.*\b(?:chamado|ocorrencia|protocolo|status|andamento|situacao)\b"
     r"|\b(?:qual|como)\b.*\b(?:status|andamento|situacao)\b.*\b(?:chamado|ocorrencia|protocolo)\b"
     r"|\b(?:meus? chamados?|minhas? ocorrencias?)\b"
-    r"|\b(?:ja resolveram|foi resolvido|quem ficou responsavel|como esta meu chamado|como ta meu chamado)\b"
+    r"|\b(?:ja resolveram|ja resolveu|foi resolvido|quem ficou responsavel|como esta meu chamado|como ta meu chamado)\b"
 )
 ABERTURA = re.compile(
     r"\b(?:abrir|registrar|criar|fazer|reportar)\b.*\b(?:chamado|ocorrencia|reclamacao)\b"
@@ -19,6 +19,9 @@ ABERTURA = re.compile(
     r"\b(?:vazamento|gas|fogo|fumaca|agua|luz|elevador|portao|barulho|infiltracao|problema|quebrado|parado|vazando)\b"
     r"|\b(?:quebrou|parou|queimou|vazando|vaza|apagou|entupiu|nao funciona|nao abre|nao fecha)\b"
     r"|\b(?:lampada.*queimada|barulho|cheiro de gas|sem luz|infiltracao|vazamento)\b"
+    r"|\b(?:luz|lampada)\b.{0,50}\b(?:apagada|apagado)\b"
+    r"|\b(?:agua|cano|tubulacao|torneira)\b.{0,50}\b(?:pingando|vazando|escorrendo)\b"
+    r"|\b(?:portao|porta|elevador|interfone)\b.{0,60}\bnao (?:esta |ta )?(?:abrindo|fechando|funcionando)\b"
 )
 RELATO_ATUAL = re.compile(r"\b(?:tem|esta|ta|estao|tenho|aconteceu|houve|quebrou|parou|vazando|vaza|apagou|entupiu|nao funciona)\b")
 CONSULTA_CURTA = {"acompanhar", "acompanhar chamado", "meus chamados", "minhas ocorrencias"}

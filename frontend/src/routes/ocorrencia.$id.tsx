@@ -108,12 +108,12 @@ function OcorrenciaPage() {
   const contato = detalhe.data?.contatoResponsavel ?? delegacao?.contato;
   const linkAvisoWhatsapp = contato?.temCelular
     ? montarLinkAvisoWhatsapp({
-      celular: contato.celular,
-      condominio: o.condominioNome ?? nomeCondominio(o.condominioId),
-      local: o.local,
-      descricao: o.descricao,
-      protocolo: o.protocolo,
-    })
+        celular: contato.celular,
+        condominio: o.condominioNome ?? nomeCondominio(o.condominioId),
+        local: o.local,
+        descricao: o.descricao,
+        protocolo: o.protocolo,
+      })
     : null;
 
   async function concluir(ocorrencia: Ocorrencia) {
@@ -252,7 +252,9 @@ function OcorrenciaPage() {
                 <span className="text-muted-foreground">Hora de entrada: </span>
                 <time dateTime={o.criadaEm}>
                   {new Intl.DateTimeFormat("pt-BR", {
-                    dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo",
+                    dateStyle: "short",
+                    timeStyle: "short",
+                    timeZone: "America/Sao_Paulo",
                   }).format(new Date(o.criadaEm))}
                 </time>
               </p>
@@ -287,31 +289,29 @@ function OcorrenciaPage() {
         {demonstracao && o.status !== "concluida" && (
           <DecisaoSecao ocorrencia={o} aoEscolher={() => setDecidindo(true)} />
         )}
+
         {!demonstracao && o.status === "nova" && !delegacao && (
           <DecisaoSecao
             idReal={String(o.id)}
             aoEscolher={() => setDecidindo(true)}
-            aoRegistrar={(tipo, contato) => {
+            aoRegistrar={(tipo, contatoRegistrado) => {
               void queryClient.invalidateQueries({ queryKey: chaveFila() });
               void queryClient.invalidateQueries({ queryKey: ["historico", o.id] });
-              if (tipo === "delegar") {
-                setDelegacao({ contato });
-                void queryClient.invalidateQueries({ queryKey: ["ocorrencia", id], exact: true });
-                return;
-              }
-              void navigate({ to: "/fila", search: { aba: "andamento" } });
+              void queryClient.invalidateQueries({ queryKey: ["ocorrencia", id], exact: true });
+              if (tipo === "delegar") setDelegacao({ contato: contatoRegistrado });
             }}
           />
         )}
+
         {(delegacao || contato) && o.status !== "concluida" && (
           <Secao titulo="Delegação registrada" icone={<MessageCircle className="size-4" />}>
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               {contato && (
                 <div className="text-sm">
-                  <p>Delegada para <strong>{PAPEIS_RESPONSAVEL.get(contato.papel) ?? contato.papel}</strong></p>
-                  {contato.temCelular && (
-                    <p className="text-muted-foreground">{contato.celular}</p>
-                  )}
+                  <p>
+                    Delegada para <strong>{PAPEIS_RESPONSAVEL.get(contato.papel) ?? contato.papel}</strong>
+                  </p>
+                  {contato.temCelular && <p className="text-muted-foreground">{contato.celular}</p>}
                 </div>
               )}
               {linkAvisoWhatsapp ? (
@@ -337,10 +337,7 @@ function OcorrenciaPage() {
           <Historico ocorrencia={o} />
         ) : (
           <Historico
-            ocorrencia={{
-              ...o,
-              historico: historico.data ?? [],
-            }}
+            ocorrencia={{ ...o, historico: historico.data ?? [] }}
             carregando={historico.isPending}
             erro={historico.isError}
             aoTentarNovamente={() => void historico.refetch()}
